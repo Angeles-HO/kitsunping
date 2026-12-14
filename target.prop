@@ -17,8 +17,4 @@
 # app.kitsunping = profile:stable, priority:high
 # # com.brave.browser_nightly = profile:gaming, priority:high
 
-com.mobile.legends=profile:gaming, priority:medium
-com.brave.browser=profile:gaming, priority:high
-com.whatsapp=profile:speed, priority:medium
-com.google.android.youtube=profile:speed, priority:medium
-com.instagram.android=profile:speed, priority:low                   
+# For avoid problem with application mapping, keep this file empty by default.

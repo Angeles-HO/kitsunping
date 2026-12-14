@@ -13,6 +13,7 @@ PROPFILE=true            # Load system.prop
 # --- Metadata ---
 dte=$(date)
 improviserr="@Angeles_ho"
+VER_KAPP="v2.1.0"
 
 # --- Complements ---
 complemento_kitsutils="addon/functions/utils/Kitsutils.sh"
@@ -355,3 +356,7 @@ INSTALL_DURATION=$((INSTALL_END_TIME - INSTALL_START_TIME))
 echo "${divider}"
 echo "❖ Installation completed in ${INSTALL_DURATION} seconds."
 echo "${divider}"
+if [ "${BOOTMODE:-false}" = "true" ]; then
+    echo "Want to install KitsunApp? (better administration and control for apps)"
+    echo "https://github.com/Angeles-HO/KitsunpingApp/releases/download/${VER_KAPP}/app-release.apk"
+fi
