@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 7.0.1 - Beta Patch
+
+- [fix] Removed default application mappings to avoid unexpected profile changes.
+- [updated] Show the optional KitsunApp download link after installation outside recovery.
+- [docs] Explain system changes and the information useful for issue reports.
+
 ## 7.0 - Beta
 
 - [new] Added a local release gate script (`tools/release_gate_local.sh`) to validate version metadata consistency before publishing.
