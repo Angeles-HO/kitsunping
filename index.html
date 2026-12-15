@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Documentation for Kitsunping, a network tuning module for rooted Android devices." />
+    <meta name="theme-color" content="#182825" />
+    <title>Kitsunping | Network tuning for Android</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172521;
+        --muted: #586962;
+        --line: #dce4df;
+        --paper: #f8faf8;
+        --green: #146a50;
+        --lime: #d8f56a;
+        --orange: #c95639;
+        --dark: #182825;
+        --white: #fff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 24px;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: 'DM Sans', sans-serif;
+        line-height: 1.55;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #e67b54;
+        outline-offset: 4px;
+      }
+      .skip {
+        position: fixed;
+        top: -60px;
+        left: 16px;
+        z-index: 10;
+        padding: 10px 16px;
+        background: var(--lime);
+        color: var(--dark);
+      }
+      .skip:focus {
+        top: 12px;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 244px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+      .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        padding: 30px 24px;
+        background: var(--dark);
+        color: #eaf1ed;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+        font-size: 20px;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border: 1px solid #a6c1af;
+        color: var(--lime);
+        font-size: 18px;
+      }
+      .side-label,
+      .eyebrow,
+      .section-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: uppercase;
+      }
+      .side-label {
+        margin: 52px 0 15px;
+        color: #90aa9d;
+      }
+      .nav {
+        display: grid;
+        gap: 3px;
+      }
+      .nav a {
+        padding: 10px 12px;
+        color: #c6d6cc;
+        font-size: 14px;
+        border-left: 2px solid transparent;
+      }
+      .nav a:hover,
+      .nav a:focus-visible {
+        background: #263b32;
+        color: #fff;
+        border-left-color: var(--lime);
+      }
+      .side-bottom {
+        margin-top: auto;
+        padding-top: 24px;
+        color: #a7beb1;
+        font-size: 12px;
+      }
+      .side-bottom a {
+        color: #e3f0e7;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .main {
+        min-width: 0;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        min-height: 69px;
+        padding: 0 6%;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .topbar-label {
+        color: var(--muted);
+      }
+      .topbar-links {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-weight: 700;
+      }
+      .topbar-links a:hover,
+      .text-link:hover {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .content {
+        max-width: 1220px;
+        margin: auto;
+        padding: 0 6%;
+      }
+      .intro {
+        padding: 76px 0 58px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+        gap: 8%;
+        align-items: end;
+      }
+      .eyebrow,
+      .section-kicker {
+        color: var(--green);
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .eyebrow::before {
+        content: '';
+        width: 22px;
+        height: 2px;
+        background: var(--orange);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: 'Space Grotesk', sans-serif;
+        letter-spacing: 0;
+        line-height: 1.12;
+      }
+      h1 {
+        font-size: 80px;
+        margin: 20px 0 18px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .intro-copy {
+        max-width: 620px;
+        font-size: 19px;
+        color: #42534a;
+        line-height: 1.6;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 30px;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        min-height: 48px;
+        padding: 11px 18px;
+        font-size: 14px;
+        font-weight: 700;
+        border: 1px solid var(--dark);
+      }
+      .button.primary {
+        background: var(--dark);
+        color: #fff;
+      }
+      .button.primary:hover {
+        background: var(--green);
+        border-color: var(--green);
+      }
+      .button.secondary:hover {
+        background: #edf3ee;
+      }
+      .intro-note {
+        padding: 23px 0 2px 20px;
+        border-left: 2px solid var(--orange);
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .intro-note strong {
+        display: block;
+        color: var(--ink);
+        font-size: 15px;
+        margin-bottom: 8px;
+      }
+      .intro-note p {
+        margin-bottom: 0;
+      }
+      .status-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .status-item {
+        padding: 20px 20px 20px 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .status-item + .status-item {
+        padding-left: 24px;
+        border-left: 1px solid var(--line);
+      }
+      .status-item strong {
+        display: block;
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .section {
+        padding: 72px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .section-heading {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 30px;
+        margin-bottom: 34px;
+      }
+      .section-kicker {
+        padding-top: 7px;
+      }
+      .section-heading h2 {
+        font-size: 32px;
+        margin: 0 0 12px;
+        font-weight: 600;
+      }
+      .section-heading p {
+        max-width: 620px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 22px;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .step {
+        border-top: 2px solid var(--ink);
+        padding-top: 18px;
+      }
+      .step-number {
+        display: block;
+        color: var(--orange);
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 22px;
+      }
+      .step h3 {
+        font-size: 18px;
+        margin: 0 0 9px;
+      }
+      .step p {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .note {
+        margin-top: 32px;
+        padding: 18px 20px;
+        background: #edf3ee;
+        border-left: 3px solid var(--green);
+        font-size: 14px;
+        color: #40534a;
+      }
+      .note p {
+        margin: 0;
+      }
+      .doc-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 36px;
+      }
+      .doc-link {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr) 22px;
+        gap: 10px;
+        align-items: start;
+        padding: 22px 0;
+        border-top: 1px solid var(--line);
+      }
+      .doc-link:hover h3 {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .doc-index {
+        font-family: 'Space Grotesk', sans-serif;
+        color: var(--green);
+        font-size: 12px;
+        font-weight: 700;
+        padding-top: 3px;
+      }
+      .doc-link h3 {
+        font-size: 17px;
+        margin: 0 0 5px;
+      }
+      .doc-link p {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .arrow {
+        color: var(--green);
+        font-size: 19px;
+        line-height: 1;
+      }
+      .flow-band {
+        background: var(--dark);
+        color: #eaf1ed;
+        margin: 0 -6.82%;
+        padding: 64px 6.38%;
+      }
+      .flow-inner {
+        max-width: 1220px;
+        margin: auto;
+      }
+      .flow-band .section-kicker {
+        color: var(--lime);
+      }
+      .flow-band h2 {
+        font-size: 32px;
+        margin: 12px 0;
+      }
+      .flow-band .flow-description {
+        color: #b6c8bd;
+        max-width: 620px;
+      }
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-top: 35px;
+        border-top: 1px solid #587064;
+      }
+      .flow-item {
+        padding: 18px 18px 0 0;
+      }
+      .flow-item + .flow-item {
+        padding-left: 20px;
+        border-left: 1px solid #587064;
+      }
+      .flow-item span {
+        display: block;
+        color: var(--lime);
+        font-size: 11px;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+      .flow-item strong {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 17px;
+      }
+      .flow-item p {
+        margin: 8px 0 0;
+        color: #b6c8bd;
+        font-size: 13px;
+      }
+      .faq {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 36px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding: 19px 0;
+      }
+      summary {
+        cursor: pointer;
+        list-style: none;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 16px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '+';
+        color: var(--green);
+        font-size: 22px;
+        line-height: 1;
+      }
+      details[open] summary::after {
+        content: '-';
+      }
+      details p {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 12px 28px 0 0;
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        align-items: center;
+        padding: 32px 0 40px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+      }
+      footer a:hover {
+        text-decoration: underline;
+      }
+      .license-badge {
+        display: block;
+        height: 20px;
+        width: auto;
+      }
+      @media (max-width: 900px) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebar {
+          position: static;
+          min-width: 0;
+          height: auto;
+          padding: 16px 5%;
+          gap: 15px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .brand-mark {
+          width: 32px;
+          height: 32px;
+        }
+        .side-label,
+        .side-bottom {
+          display: none;
+        }
+        .nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 2px 8px;
+          margin: 0 -5px;
+        }
+        .nav a {
+          white-space: nowrap;
+          border-left: 0;
+          border-bottom: 2px solid transparent;
+          padding: 6px 5px;
+        }
+        .nav a:hover,
+        .nav a:focus-visible {
+          border-bottom-color: var(--lime);
+        }
+        .topbar {
+          padding: 0 5%;
+        }
+        .content {
+          padding: 0 5%;
+        }
+        .intro {
+          padding: 48px 0;
+          gap: 32px;
+        }
+        .flow-band {
+          margin: 0 -5.56%;
+          padding: 55px 5%;
+        }
+      }
+      @media (max-width: 650px) {
+        .topbar {
+          min-height: 58px;
+        }
+        .topbar-label {
+          display: none;
+        }
+        .topbar-links {
+          width: 100%;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .intro {
+          grid-template-columns: 1fr;
+          gap: 20px;
+          padding: 42px 0;
+        }
+        .intro-copy {
+          font-size: 17px;
+        }
+        .intro-note {
+          padding-top: 2px;
+        }
+        h1 {
+          font-size: 44px;
+        }
+        .status-strip {
+          grid-template-columns: 1fr;
+        }
+        .status-item,
+        .status-item + .status-item {
+          padding: 13px 0;
+          border-left: 0;
+        }
+        .status-item + .status-item {
+          border-top: 1px solid var(--line);
+        }
+        .section {
+          padding: 52px 0;
+        }
+        .section-heading {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          margin-bottom: 26px;
+        }
+        .section-heading h2,
+        .flow-band h2 {
+          font-size: 27px;
+        }
+        .steps {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 25px 20px;
+        }
+        .step-number {
+          margin-bottom: 14px;
+        }
+        .doc-grid,
+        .faq {
+          grid-template-columns: 1fr;
+        }
+        .flow {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 24px;
+        }
+        .flow-item:nth-child(3) {
+          padding-left: 0;
+          border-left: 0;
+        }
+        .flow-item p {
+          font-size: 13px;
+        }
+        footer {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+      }
+      @media (max-width: 360px) {
+        h1 {
+          font-size: 38px;
+        }
+        .steps {
+          grid-template-columns: 1fr;
+        }
+        .flow {
+          grid-template-columns: 1fr;
+        }
+        .flow-item + .flow-item {
+          padding-left: 0;
+          border-left: 0;
+        }
+        .actions .button {
+          width: 100%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Site navigation">
+        <a class="brand" href="#top"
+          ><span class="brand-mark" aria-hidden="true">K</span
+          ><span>Kitsunping</span></a
+        >
+        <p class="side-label">On this page</p>
+        <nav class="nav" aria-label="Sections">
+          <a href="#overview">Overview</a>
+          <a href="#getting-started">Getting started</a>
+          <a href="#documentation">Documentation</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="side-bottom">
+          An open-source Android root module.<br /><a
+            href="https://github.com/Angeles-HO/kitsunping"
+            >View on GitHub &rarr;</a
+          >
+        </div>
+      </aside>
+      <main class="main" id="main">
+        <header class="topbar" id="top">
+          <span class="topbar-label">Documentation / Overview</span>
+          <div class="topbar-links">
+            <a href="Docs/">Documentation</a
+            ><a href="https://github.com/Angeles-HO/kitsunping"
+              >GitHub &nearr;</a
+            ><a href="https://github.com/Angeles-HO/kitsunping/releases"
+              >Releases &nearr;</a
+            >
+          </div>
+        </header>
+        <div class="content">
+          <section class="intro" id="overview">
+            <div>
+              <div class="eyebrow">Network tuning for rooted Android</div>
+              <h1>Kitsunping</h1>
+              <p class="intro-copy">
+                A network module that adapts to your connection, applies
+                profiles and keeps diagnostics on your device.
+              </p>
+              <div class="actions">
+                <a
+                  class="button primary"
+                  href="https://github.com/Angeles-HO/kitsunping/releases"
+                  >View releases <span aria-hidden="true">&nearr;</span></a
+                ><a class="button secondary" href="#getting-started"
+                  >Get started <span aria-hidden="true">&darr;</span></a
+                >
+              </div>
+            </div>
+            <div class="intro-note">
+              <strong>Made for rooted devices.</strong>
+              <p>
+                Results depend on your device, ROM, kernel and connection.
+                Review the documentation before installing.
+              </p>
+            </div>
+          </section>
+          <div class="status-strip" aria-label="Project overview">
+            <div class="status-item">
+              <strong>Wi-Fi + mobile data</strong>Connection-aware profiles
+            </div>
+            <div class="status-item">
+              <strong>Local diagnostics</strong>Logs and state on your device
+            </div>
+            <div class="status-item">
+              <strong>Open source</strong>MIT-licensed module
+            </div>
+          </div>
+          <section class="section" id="getting-started">
+            <div class="section-heading">
+              <div class="section-kicker">01 / Getting started</div>
+              <div>
+                <h2>Start with the essentials.</h2>
+                <p>
+                  Install through Magisk and check the module's local state
+                  after rebooting.
+                </p>
+              </div>
+            </div>
+            <ol class="steps">
+              <li class="step">
+                <span class="step-number">01</span>
+                <h3>Get the ZIP</h3>
+                <p>
+                  Choose a version from the
+                  <a
+                    class="text-link"
+                    href="https://github.com/Angeles-HO/kitsunping/releases"
+                    >GitHub releases</a
+                  >
+                  page.
+                </p>
+              </li>
+              <li class="step">
+                <span class="step-number">02</span>
+                <h3>Install</h3>
+                <p>
+                  Flash the ZIP in Magisk and choose static or automatic mode.
+                </p>
+              </li>
+              <li class="step">
+                <span class="step-number">03</span>
+                <h3>Reboot</h3>
+                <p>Restart your device to begin using the module.</p>
+              </li>
+              <li class="step">
+                <span class="step-number">04</span>
+                <h3>Check state</h3>
+                <p>
+                  Review the module's logs and cache for activity and results.
+                </p>
+              </li>
+            </ol>
+            <div class="note">
+              <p>
+                <strong>Compatibility matters.</strong> Settings are not
+                supported on every device. If a problem appears, disable the
+                module through your root manager and follow its recovery
+                guidance.
+                <a
+                  class="text-link"
+                  href="Docs/00-overview/what-kitsunping-changes.html"
+                  >Read the safety notes &rarr;</a
+                >
+              </p>
+            </div>
+          </section>
+          <section class="section" id="documentation">
+            <div class="section-heading">
+              <div class="section-kicker">02 / Documentation</div>
+              <div>
+                <h2>Find your way around.</h2>
+                <p>
+                  From the basics to the implementation details, explore the
+                  parts relevant to your setup.
+                </p>
+              </div>
+            </div>
+            <div class="doc-grid">
+              <a class="doc-link" href="Docs/"
+                ><span class="doc-index">01</span
+                ><div
+                  ><h3>Documentation hub</h3>
+                  <p>Browse the complete, organized index.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+              <a
+                class="doc-link"
+                href="Docs/00-overview/what-kitsunping-changes.html"
+                ><span class="doc-index">02</span
+                ><div
+                  ><h3>What Kitsunping changes</h3>
+                  <p>Scope, compatibility and reporting guidance.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+              <a class="doc-link" href="Docs/10-runtime/network-profiles.html"
+                ><span class="doc-index">03</span
+                ><div
+                  ><h3>Network profiles</h3>
+                  <p>Understand profile selection and tuning.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+              <a class="doc-link" href="Docs/10-runtime/daemon.html"
+                ><span class="doc-index">04</span
+                ><div
+                  ><h3>Daemon and events</h3>
+                  <p>See how background changes are coordinated.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+              <a
+                class="doc-link"
+                href="Docs/20-router/router-integration-boundary.html"
+                ><span class="doc-index">05</span
+                ><div
+                  ><h3>Router integration</h3>
+                  <p>Understand the client and router boundary.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+              <a
+                class="doc-link"
+                href="Docs/00-overview/privacy-and-telemetry.html"
+                ><span class="doc-index">06</span
+                ><div
+                  ><h3>Privacy and telemetry</h3>
+                  <p>Review local data and network behavior.</p></div
+                ><span class="arrow" aria-hidden="true">&rarr;</span></a
+              >
+            </div>
+          </section>
+          <section class="flow-band" id="how-it-works">
+            <div class="flow-inner">
+              <div class="section-kicker">03 / Runtime</div>
+              <h2>From connection to profile.</h2>
+              <p class="flow-description">
+                Kitsunping watches network context and applies supported
+                settings when a change is needed.
+              </p>
+              <div class="flow" aria-label="Runtime flow">
+                <div class="flow-item">
+                  <span>01 / OBSERVE</span><strong>Connection</strong>
+                  <p>Detect the current network context.</p>
+                </div>
+                <div class="flow-item">
+                  <span>02 / DECIDE</span><strong>Profile</strong>
+                  <p>Select a profile for the situation.</p>
+                </div>
+                <div class="flow-item">
+                  <span>03 / APPLY</span><strong>Settings</strong>
+                  <p>Apply settings supported by the device.</p>
+                </div>
+                <div class="flow-item">
+                  <span>04 / REVIEW</span><strong>Diagnostics</strong>
+                  <p>Inspect local state, cache and logs.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="section" id="faq">
+            <div class="section-heading">
+              <div class="section-kicker">04 / FAQ</div>
+              <div>
+                <h2>Good to know.</h2>
+                <p>A few details to help set expectations before you begin.</p>
+              </div>
+            </div>
+            <div class="faq">
+              <details>
+                <summary>Will it always lower my ping?</summary>
+                <p>
+                  No. Results vary with routing, server region, signal quality,
+                  modem behavior and device support.
+                </p>
+              </details>
+              <details>
+                <summary>Does it work on Android 14?</summary>
+                <p>
+                  It may work on rooted devices with compatible kernels and
+                  ROMs. Vendor behavior and security policies vary.
+                </p>
+              </details>
+              <details>
+                <summary>Does it support Wi-Fi and mobile data?</summary>
+                <p>
+                  Yes. The module detects network state and uses profile logic
+                  for the active connection.
+                </p>
+              </details>
+              <details>
+                <summary>Does it connect to the network?</summary>
+                <p>
+                  Diagnostics may contact configured probe targets. Optional
+                  router integration communicates with a compatible, separately
+                  distributed router agent.
+                </p>
+              </details>
+            </div>
+          </section>
+          <footer>
+            <div>
+              <strong>Kitsunping</strong><br />Built for curious Android users.
+            </div>
+            <div class="footer-links">
+              <a href="Docs/">Documentation</a
+              ><a
+                href="https://github.com/Angeles-HO/kitsunping/blob/main/SECURITY.md"
+                >Security</a
+              ><a
+                href="https://github.com/Angeles-HO/kitsunping/blob/main/LICENSE"
+                >License</a
+              ><a href="https://github.com/Angeles-HO/kitsunping"
+                ><img
+                  class="license-badge"
+                  src="https://img.shields.io/badge/license-MIT-146a50"
+                  alt="MIT license on GitHub"
+                  width="80"
+                  height="20"
+              /></a>
+            </div>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
