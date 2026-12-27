@@ -13,16 +13,32 @@ JQ="$MODDIR/addon/jq/arm64/jq"
 case "$(getprop ro.product.cpu.abi 2>/dev/null)" in armeabi*) JQ="$MODDIR/addon/jq/armv7/jq" ;; esac
 [ -x "$JQ" ] || JQ="$(command -v jq 2>/dev/null)"
 
-# BusyBox nslookup accepts the server to query; toybox has no equivalent.
-lookup() {
-    local bb
-    for bb in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox; do
-        [ -x "$bb" ] && { timeout 3 "$bb" nslookup "$1" "$2"; return; }
+now_ms() { date +%s%3N; }
+
+# A raw A-record query: nslookup adds ~150ms of its own, which hides the server.
+# A query as a printf format. It must be sent by a single printf: nc turns each
+# write into its own datagram.
+dns_packet() {
+    local label packet
+    packet='\022\064\001\000\000\001\000\000\000\000\000\000'
+    for label in $(printf '%s' "$1" | tr '.' ' '); do
+        packet="$packet\\$(printf '%03o' "${#label}")$label"
     done
-    timeout 3 nslookup "$1" "$2"
+    printf '%s' "$packet"'\000\000\001\000\001'
 }
 
-now_ms() { date +%s%3N; }
+# Prints the milliseconds until the reply arrives; fails if none does. head
+# returns with the first datagram, although nc lingers for a second.
+lookup_ms() {
+    local packet start out
+    packet="$(dns_packet "$1")"
+    start="$(now_ms)"
+    out="$(printf "$packet" | toybox nc -u -W 1 -q 1 "$2" 53 2>/dev/null | {
+        bytes="$(head -c 16 2>/dev/null | wc -c)"
+        [ "$bytes" -gt 12 ] && echo $(($(now_ms) - start))
+    })"
+    [ -n "$out" ] && printf '%s' "$out"
+}
 
 # Dual SIM properties are comma separated and either slot may be empty.
 first_value() {
@@ -65,9 +81,8 @@ best_dns_main() {
         i=0
         for s in $servers; do
             i=$((i + 1))
-            start="$(now_ms)"
-            if lookup "$d" "$s" >/dev/null 2>&1; then
-                eval "times_$i=\"\${times_$i:-} $(($(now_ms) - start))\""
+            if ms="$(lookup_ms "$d" "$s")"; then
+                eval "times_$i=\"\${times_$i:-} $ms\""
             fi
         done
     done
@@ -88,7 +103,10 @@ best_dns_main() {
         fi
     done
 
-    [ -n "$best" ] || return 1
+    if [ -z "$best" ]; then
+        rm -f "$OUT"
+        return 1
+    fi
     printf 'DNS=%s\nMEDIAN_MS=%s\nTS=%s\n' "$best" "$best_ms" "$(date +%s)" > "$OUT.tmp.$$" &&
         mv "$OUT.tmp.$$" "$OUT"
 }
