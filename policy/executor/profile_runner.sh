@@ -225,5 +225,9 @@ run_profile_script() {
         return 1
     }
 
+    if command -v save_profile_targets >/dev/null 2>&1; then
+        save_profile_targets "$NEWMODPATH"
+    fi
+
     return 0
 }
