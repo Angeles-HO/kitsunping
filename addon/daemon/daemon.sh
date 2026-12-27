@@ -266,7 +266,10 @@ fi
 
 # ============= Signal Handling ==============
 # Handle TERM/INT signals to cleanup pidfile
-trap 'log_info "daemon stopped"; rm -f "$PID_FILE" 2>/dev/null; exit 0' TERM INT
+FG_WATCHER_PID=""
+FG_WAKE=0
+trap 'log_info "daemon stopped"; rm -f "$PID_FILE" 2>/dev/null; [ -n "$FG_WATCHER_PID" ] && kill "$FG_WATCHER_PID" 2>/dev/null; exit 0' TERM INT
+trap 'FG_WAKE=1' USR2
 trap '_dev_reload_all; log_info "hot-reload complete (USR1)"' USR1
 
 # Bootstrap helpers and startup sequence are loaded by daemon_bootstrap.sh.
@@ -393,7 +396,14 @@ case "$DAEMON_LOG_ROTATE_CHECK_EVERY" in ''|*[!0-9]*) DAEMON_LOG_ROTATE_CHECK_EV
 if command -v core_daemon_main_loop >/dev/null 2>&1; then
     core_daemon_main_loop
 else
+    if [ "$(getprop persist.kitsunping.fg_watcher)" != "0" ] && [ -f "$MODDIR/network/app/fg_watcher.sh" ]; then
+        MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/app/fg_watcher.sh" "$$" &
+        FG_WATCHER_PID=$!
+    fi
+
     while true; do
+        FG_WAKE=0
+
         # Check if rescue was requested and perform recovery before cycles
         if command -v daemon_check_rescue_request >/dev/null 2>&1 && daemon_check_rescue_request; then
             if command -v daemon_perform_rescue >/dev/null 2>&1; then
@@ -456,6 +466,12 @@ else
             log_rotate_counter=0
         fi
 
-        sleep "$INTERVAL_ADJUSTED"
+        # An app change (USR2) cuts the wait short.
+        if [ "$FG_WAKE" -eq 0 ]; then
+            sleep "$INTERVAL_ADJUSTED" &
+            FG_SLEEP_PID=$!
+            wait "$FG_SLEEP_PID" 2>/dev/null
+            kill "$FG_SLEEP_PID" 2>/dev/null
+        fi
     done
 fi

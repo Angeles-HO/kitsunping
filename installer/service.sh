@@ -507,6 +507,13 @@ else
 fi
 
 
+# Once per ROM build, low priority and well after boot.
+(
+    sleep "${PROP_AUDIT_DELAY:-240}"
+    nice -n 19 /system/bin/sh "$SCRIPT_DIR/addon/functions/prop_audit.sh" "$SCRIPT_DIR" ||
+        echo "[SYS][SERVICE][WARN] Property audit did not complete" >> "$SERVICES_LOGS"
+) &
+
 # Bootloader spoof is runtime-only (applied via Kitsune-Re app, resetprop -n in memory).
 # No boot-time props are set here to avoid bootloops on sensitive devices.
 

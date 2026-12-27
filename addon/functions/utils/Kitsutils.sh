@@ -788,9 +788,17 @@ apply_profile_runtime_resetprops() {
         return 1
     }
 
+    if [ -f "${NEWMODPATH:-$MODDIR}/addon/functions/prop_audit.sh" ]; then
+        . "${NEWMODPATH:-$MODDIR}/addon/functions/prop_audit.sh"
+    fi
+
     apply_prop() {
         pkey="$1"
         pval="$2"
+        # Skip names that nothing on this ROM reads (see prop_audit.sh).
+        if command -v kp_prop_is_read >/dev/null 2>&1; then
+            kp_prop_is_read "${NEWMODPATH:-$MODDIR}" "$pkey" || return 0
+        fi
         if "$rp_bin" -n "$pkey" "$pval" >>"$log_file" 2>&1; then
             [ -n "$log_file" ] && echo "[SYS][PROFILE] resetprop -n $pkey $pval" >> "$log_file"
             return 0
