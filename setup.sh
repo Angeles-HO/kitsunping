@@ -187,12 +187,10 @@ echo "❖ Installation in progress..."
 echo "${divider}"
 
 # --- Mode selection ---
-log_info "Tip: you can apply static fix first"
-log_info "  reboot, then run manual calibration later"
 log_info "Select operation mode:"
-log_info "  [Vol+] Fixed mode"
-log_info "  [Vol-] Automatic mode (~4 mins)"
-log_info "  [None] Automatic mode (~4 mins)"
+log_info "  [None] Calibrate after reboot (no waiting)"
+log_info "  [Vol-] Calibrate now (~4-7 mins)"
+log_info "  [Vol+] Fixed values (no calibration)"
 
 apply_fixed_mode() {
     echo "=============================="
@@ -209,6 +207,16 @@ apply_fixed_mode() {
     echo "=============================="
 }
 
+# Marks calibration as settled for this version, so nothing runs it after boot.
+write_calibration_marker() {
+    marker_version="$(awk -F= '$1 == "versionCode" { print $2; exit }' "$NEWMODPATH/module.prop" 2>/dev/null | tr -d '\r\n')"
+    case "$marker_version" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    mkdir -p "$NEWMODPATH/cache" 2>/dev/null
+    printf '%s' "$marker_version" > "$NEWMODPATH/cache/calibrate.install.version"
+}
+
 requested_mode_raw="${INSTALL_MODE:-}"
 requested_mode=""
 if [ -n "$requested_mode_raw" ]; then
@@ -220,36 +228,47 @@ if [ -n "$requested_mode_raw" ]; then
         auto|automatic|automatico|1)
             requested_mode="auto"
             ;;
+        boot|reboot|deferred|2)
+            requested_mode="boot"
+            ;;
         *)
             log_warning "Unknown INSTALL_MODE='$requested_mode_raw'; falling back to VKSEL"
             ;;
     esac
 fi
 
-## If no key is pressed, default to automatic mode
-## if Vol + is pressed, fixed mode
-## if Vol - is pressed, automatic mode
+## No key: calibrate after reboot. Vol-: calibrate now. Vol+: fixed values.
 if [ "$requested_mode" = "fixed" ]; then
     MODE_SELECTION=0
     log_info "INSTALL_MODE requested fixed mode"
-    apply_fixed_mode
 elif [ "$requested_mode" = "auto" ]; then
     MODE_SELECTION=1
     log_info "INSTALL_MODE requested automatic mode"
+elif [ "$requested_mode" = "boot" ]; then
+    MODE_SELECTION=2
+    log_info "INSTALL_MODE requested calibration after reboot"
 else
     vksel_timeout="${INSTALL_VK_TIMEOUT:-$(getprop persist.kitsunping.install_vk_timeout 2>/dev/null | tr -d '\r\n')}"
-    vksel_timeout="$(uint_or_default "$vksel_timeout" "20")"
+    vksel_timeout="$(uint_or_default "$vksel_timeout" "10")"
     [ "$vksel_timeout" -lt 5 ] && vksel_timeout=5
     [ "$vksel_timeout" -gt 60 ] && vksel_timeout=60
     log_info "Waiting ${vksel_timeout}s for key selection"
     log_info "  source: INSTALL_VK_TIMEOUT / persist.kitsunping.install_vk_timeout"
 
-    if $VKSEL "$vksel_timeout"; then
-        MODE_SELECTION=0
-        apply_fixed_mode
-    else
-        MODE_SELECTION=1
-    fi
+    $VKSEL "$vksel_timeout"
+    case $? in
+        0) MODE_SELECTION=0 ;;
+        1) MODE_SELECTION=1 ;;
+        *) MODE_SELECTION=2 ;;
+    esac
+fi
+
+if [ "$MODE_SELECTION" -eq 0 ]; then
+    apply_fixed_mode
+    write_calibration_marker || log_warning "Could not record fixed mode marker"
+elif [ "$MODE_SELECTION" -eq 2 ]; then
+    log_info "Calibration will run by itself after reboot"
+    log_info "  keep Wi-Fi or mobile data on for a few minutes"
 fi
 
 

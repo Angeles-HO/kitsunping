@@ -54,37 +54,36 @@ chooseport_legacy() {
     done
 }
 
+# Returns 0 = Vol+, 1 = Vol-, 2 = no key within <seconds>.
 chooseport() {
-    [ "$1" ] && local delay=$1 || local delay=60
-    local error=false 
-    local count=0
+    local delay="${1:-60}" now deadline rc
 
-    while true; do
-        count=0
-        # Intentar detectar eventos con getevent
-        while true; do
-            timeout $delay /system/bin/getevent -lqc 1 2>&1 > "$TMPDIR/events" &
-            sleep 0.5
-            count=$((count + 1))
-            if grep -q 'KEY_VOLUMEUP *DOWN' "$TMPDIR/events"; then
-                return 0
-            elif grep -q 'KEY_VOLUMEDOWN *DOWN' "$TMPDIR/events"; then
-                return 1
-            fi
-            [ $count -gt 60 ] && break
-        done
-        # Si llegamos aquí, no se detectó ninguna tecla
-        if $error; then
-            echo "Trying keycheck method..." >&2
-            export chooseport=chooseport_legacy
-            export VKSEL=chooseport_legacy
-            chooseport_legacy $delay
-            return $?
-        else
-            error=true
-            echo "Volume key not detected, try again!" >&2
+    now=$(date +%s)
+    deadline=$((now + delay))
+    : > "$TMPDIR/events"
+
+    while [ "$now" -lt "$deadline" ]; do
+        timeout $((deadline - now)) /system/bin/getevent -lqc 1 > "$TMPDIR/events" 2>&1
+        rc=$?
+        if grep -q 'KEY_VOLUMEUP *DOWN' "$TMPDIR/events"; then
+            return 0
+        elif grep -q 'KEY_VOLUMEDOWN *DOWN' "$TMPDIR/events"; then
+            return 1
         fi
+        # 124/143 = timeout expired; any other failure means getevent is unusable.
+        case "$rc" in
+            0|124|143) ;;
+            *)
+                echo "Trying keycheck method..." >&2
+                export chooseport=chooseport_legacy
+                export VKSEL=chooseport_legacy
+                chooseport_legacy "$delay"
+                return $?
+                ;;
+        esac
+        now=$(date +%s)
     done
+    return 2
 }
 
 VKSEL=chooseport

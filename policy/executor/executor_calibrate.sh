@@ -211,6 +211,23 @@ pick_score() {
     return 0
 }
 
+# Keep calibrated RIL values across reboots: Magisk reloads system.prop at boot,
+# while resetprop only lasts until the next one.
+persist_calibration_props() {
+    local results="$1" prop_file="$MODDIR/system.prop" tmp lines keys
+
+    lines="$(sed -n 's/^BEST_\(ro_ril_[a-z0-9_]*=[0-9][0-9]*\)$/\1/p' "$results" 2>/dev/null | tr '_' '.')"
+    [ -n "$lines" ] || return 0
+    keys="$(printf '%s\n' "$lines" | sed 's/=.*//; s/\./\\./g' | tr '\n' '|')"
+    keys="${keys%|}"
+    tmp="${prop_file}.tmp.$$"
+
+    { grep -vE "^(${keys})=" "$prop_file" 2>/dev/null; printf '%s\n' "$lines"; } > "$tmp" &&
+        chmod 0644 "$tmp" && mv -f "$tmp" "$prop_file" && return 0
+    rm -f "$tmp" 2>/dev/null
+    return 1
+}
+
 # ---------------------------------------------------------------------------
 # run_calibration_phase — gating + runner (called once from executor.sh)
 # Uses outer-scope vars: target_profile, applied_profile, force_calibrate,
@@ -601,6 +618,9 @@ run_calibration_phase() {
                         append_prop_failure "$prop"
                     fi
                 done < "$CALIBRATE_OUT"
+
+                persist_calibration_props "$CALIBRATE_OUT" ||
+                    log_policy "Could not persist calibrated values to system.prop"
 
                 printf '%s' "$target_profile" | atomic_write "$CURRENT_FILE" || true
                 now_ts=$(epoch_now)
