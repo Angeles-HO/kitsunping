@@ -110,6 +110,7 @@ network__app__target_prop_refresh_cache() {
 
         profile=""
         priority=""
+        dns=""
         legacy_mode=1
         old_ifs="$IFS"
         IFS=','
@@ -122,6 +123,9 @@ network__app__target_prop_refresh_cache() {
                 profile:gaming|profile:speed|profile:stable|profile:benchmark|profile:benchmark_gaming|profile:benchmark_speed)
                     profile="${map#profile:}"
                     legacy_mode=0
+                    ;;
+                dns:auto|dns:cloudflare|dns:google|dns:quad9|dns:system|dns:custom:?*)
+                    dns="${map#dns:}"
                     ;;
                 priority:high|priority:medium|priority:low)
                     priority="${map#priority:}"
@@ -143,7 +147,7 @@ network__app__target_prop_refresh_cache() {
         [ -n "$profile" ] || continue
         [ "$profile" = "benchmark" ] && profile="benchmark_gaming"
         [ -n "$priority" ] || priority="medium"
-        printf '%s=%s,%s\n' "$key" "$profile" "$priority" >> "$tmp_file"
+        printf '%s=%s,%s%s\n' "$key" "$profile" "$priority" "${dns:+,$dns}" >> "$tmp_file"
     done < "$target_file"
 
     mv "$tmp_file" "$cache_file" 2>/dev/null || return 1
@@ -173,6 +177,16 @@ network__app__target_prop_lookup_profile() {
     done < "$cache_file"
 
     return 1
+}
+
+# Records the DNS the foreground app asks for ("" for none) and applies it.
+network__app__dns_choice_set() {
+    local file="$MODDIR/cache/dns.app" previous=""
+    [ -f "$file" ] && previous="$(cat "$file" 2>/dev/null)"
+    [ "$previous" != "$1" ] || return 0
+    printf '%s' "$1" > "$file" 2>/dev/null || return 0
+    [ -f "$MODDIR/network/dns/auto_dns.sh" ] || return 0
+    MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" select >> "${POLICY_LOG:-/dev/null}" 2>&1 &
 }
 
 # -----------------------------------------------------------------------
@@ -481,7 +495,7 @@ _target_engine__release_override() {
 # -----------------------------------------------------------------------
 
 network__app__target_profile_cycle() {
-    local enabled_raw enabled pkg mapping profile priority
+    local enabled_raw enabled pkg mapping profile priority dns
     local policy_request_file policy_request_priority_file auto_profile_file override_file
     local last_app_file last_profile_file
     local request_profile current_profile prev_profile
@@ -528,6 +542,7 @@ network__app__target_profile_cycle() {
         *) enabled=1 ;;
     esac
     if [ "$enabled" -ne 1 ]; then
+        network__app__dns_choice_set ""
         _target_engine__release_override "" "target_prop_disabled"
         network__app__target_state_transition "IDLE" "target_prop_disabled"
         return 0
@@ -577,6 +592,7 @@ network__app__target_profile_cycle() {
     # ---- target.prop lookup ----
     mapping="$(network__app__target_prop_lookup_profile "$pkg")"
     if [ -z "$mapping" ]; then
+        network__app__target_app_is_stable "$pkg" "$now_ts" "$stable_sec" && network__app__dns_choice_set ""
         network__app__kpi_session_marker_clear
         _target_engine__release_override "$pkg" "release_unmapped:pkg=$pkg"
         network__app__target_state_transition "IDLE" "unmapped_package:$pkg"
@@ -585,6 +601,9 @@ network__app__target_profile_cycle() {
 
     profile="${mapping%%,*}"
     priority="${mapping#*,}"
+    dns=""
+    case "$priority" in *,*) dns="${priority#*,}" priority="${priority%%,*}" ;; esac
+    network__app__target_app_is_stable "$pkg" "$now_ts" "$stable_sec" && network__app__dns_choice_set "$dns"
     [ "$profile" = "benchmark" ] && profile="benchmark_gaming"
     case "$profile" in
         stable|speed|gaming|benchmark_gaming|benchmark_speed) ;;
