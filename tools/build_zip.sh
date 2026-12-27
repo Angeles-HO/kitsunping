@@ -13,7 +13,7 @@ cd "$ROOT"
 git ls-files -- addon bin calibration core installer lib META-INF models \
     net_profiles network policy 'tools/*.sh' LICENSE module.prop system.prop \
     target.prop update.json setup.sh |
-    grep -v -e '/README\.md$' -e '^tools/build_zip\.sh$' |
+    grep -v -e '/README\.md$' -e '^tools/build_zip\.sh$' -e '^tools/release\.sh$' |
     while IFS= read -r file; do
         mkdir -p "$STAGE/$(dirname "$file")"
         cp "$file" "$STAGE/$file"
