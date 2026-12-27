@@ -23,7 +23,8 @@ save_profile_baseline() {
         for path in $(profile_sysctl_paths "$mod"/net_profiles/*_profile.sh | sort -u); do
             value=""
             { IFS= read -r value < "$path"; } 2>/dev/null
-            [ -n "$value" ] && printf '%s|%s\n' "$value" "$path"
+            # An "&&" list here would fail the whole block on an empty last file.
+            if [ -n "$value" ]; then printf '%s|%s\n' "$value" "$path"; fi
         done
     } > "$out.tmp.$$" && mv "$out.tmp.$$" "$out"
 }

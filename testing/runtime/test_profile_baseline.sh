@@ -23,6 +23,13 @@ restore_profile_baseline "$TMP_ROOT" unused
 [ "$(cat "$TMP_ROOT/kept")" = 30 ]
 [ "$(cat "$TMP_ROOT/restored")" = 20 ]
 
+# The baseline is saved even when the last path cannot be read.
+printf '7\n' > "$TMP_ROOT/readable"
+profile_sysctl_paths() { printf '%s\n' "$TMP_ROOT/readable" "$TMP_ROOT/zz-missing"; }
+rm -f "$TMP_ROOT/cache/sysctl.baseline"
+save_profile_baseline "$TMP_ROOT"
+grep -qx "7|$TMP_ROOT/readable" "$TMP_ROOT/cache/sysctl.baseline"
+
 printf '%s\n' 'ok'
 
 # A value already in place is not written again.
