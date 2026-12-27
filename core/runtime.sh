@@ -194,9 +194,29 @@ core_daemon_iteration() {
     core_runtime_profiler_tick_end 0
 }
 
+core_daemon_start_fg_watcher() {
+    [ "$(getprop persist.kitsunping.fg_watcher 2>/dev/null)" = "0" ] && return 0
+    [ -f "$MODDIR/network/app/fg_watcher.sh" ] || return 0
+    MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/app/fg_watcher.sh" "$$" &
+    FG_WATCHER_PID=$!
+}
+
+# Sleeps one cycle; an app change (USR2, sets FG_WAKE) cuts it short.
+core_daemon_wait() {
+    local sleep_pid
+    [ "${FG_WAKE:-0}" -eq 0 ] || return 0
+    sleep "$1" &
+    sleep_pid=$!
+    wait "$sleep_pid" 2>/dev/null
+    kill "$sleep_pid" 2>/dev/null
+    return 0
+}
+
 core_daemon_main_loop() {
+    core_daemon_start_fg_watcher
     while true; do
+        FG_WAKE=0
         core_daemon_iteration
-        sleep "$INTERVAL"
+        core_daemon_wait "$INTERVAL"
     done
 }

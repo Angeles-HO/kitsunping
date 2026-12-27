@@ -62,12 +62,6 @@ EOF
 
 # adjust VM/FS for throughput (conservative values)
 apply_param_set <<'EOF'
-10|/proc/sys/vm/dirty_background_ratio|dirty_background_ratio (mobile-safe)
-25|/proc/sys/vm/dirty_ratio|dirty_ratio (mobile-safe)
-20000|/proc/sys/vm/dirty_expire_centisecs|dirty_expire_centisecs
-5000|/proc/sys/vm/dirty_writeback_centisecs|dirty_writeback_centisecs
-60|/proc/sys/vm/swappiness|swappiness (prefer RAM, moderate)
-0|/proc/sys/vm/zone_reclaim_mode|zone_reclaim_mode disabled
 EOF
 
 echo "[PROFILE] speed: skip tx_queue_len override (driver default preferred)" >> "$LOG_OUT"

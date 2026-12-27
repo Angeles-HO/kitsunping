@@ -115,7 +115,24 @@ normalize_sysctl_value() {
 
 # Update: A simple function to streamline the script and avoid code repetition
 # └──Update: Changed the function name to custom_write
+# True when two sysctl values match; the kernel reads back lists with tabs.
+kp_same_value() {
+    local other="$2" first
+    set -- $1
+    first="$*"
+    set -- $other
+    [ "$first" = "$*" ]
+}
+
 custom_write() {
+    # Nothing to do (and nothing to log) when the value is already in place.
+    if [ "$#" -eq 3 ] && [ -r "$2" ]; then
+        local present
+        # cat, not read: /proc/sys numbers are truncated by byte-wise reads.
+        present="$(cat "$2" 2>/dev/null)"
+        [ -n "$present" ] && kp_same_value "$present" "$1" && return 0
+    fi
+
     echo "[DEBUG]: Call to [custom_write()] with arguments: ['$1'], ['$2'], ['$3']" >> "$SERVICES_LOGS"
 
     value="$1"
@@ -391,25 +408,14 @@ done
 
 echo "[SYS][SERVICE] Boot completed, applying configurations..." >> "$SERVICES_LOGS"
 
-BOOT_TS_FILE="$SCRIPT_DIR/cache/policy.boot.ts"
-boot_ts="$(date +%s 2>/dev/null || echo 0)"
-case "$boot_ts" in
-    ''|*[!0-9]*|0)
-        echo "[SYS][SERVICE][WARN] Could not record boot timestamp for calibration guard" >> "$SERVICES_LOGS"
-        ;;
-    *)
-        boot_ts_tmp="${BOOT_TS_FILE}.tmp.$$"
-        if printf '%s' "$boot_ts" > "$boot_ts_tmp" 2>/dev/null && mv "$boot_ts_tmp" "$BOOT_TS_FILE" 2>/dev/null; then
-            echo "[SYS][SERVICE] Calibration boot guard timestamp recorded: $boot_ts" >> "$SERVICES_LOGS"
-        else
-            rm -f "$boot_ts_tmp" 2>/dev/null || true
-            echo "[SYS][SERVICE][WARN] Could not persist calibration boot timestamp" >> "$SERVICES_LOGS"
-        fi
-        ;;
-esac
-
-
 apply_network_optimizations  || echo "[SYS][SERVICE] Error applying base optimizations" >> "$SERVICES_LOGS"
+
+# Starting point for profile switches; must run before the daemon.
+if [ -f "$SCRIPT_DIR/addon/functions/profile_baseline.sh" ]; then
+    . "$SCRIPT_DIR/addon/functions/profile_baseline.sh"
+    save_profile_baseline "$SCRIPT_DIR" ||
+        echo "[SYS][SERVICE][WARN] Could not save the profile baseline" >> "$SERVICES_LOGS"
+fi
 
 DAEMON_SH="$SCRIPT_DIR/addon/daemon/daemon.sh"
 DAEMON_PID_FILE="$SCRIPT_DIR/cache/daemon.pid"
@@ -568,46 +574,12 @@ else
 fi
 
 
-# Calibration left pending by the installer: run it once the network is up.
-# The executor only calibrates on profile changes, so ask for it explicitly.
-start_pending_calibration() {
-    local executor="$SCRIPT_DIR/policy/executor/executor.sh"
-    local marker="$SCRIPT_DIR/cache/calibrate.install.version"
-    local version
-
-    version="$(sed -n 's/^versionCode=\([0-9]*\).*/\1/p' "$SCRIPT_DIR/module.prop" 2>/dev/null)"
-    [ -n "$version" ] && [ -f "$executor" ] || return 0
-    [ "$(cat "$marker" 2>/dev/null)" = "$version" ] && return 0
-
-    (
-        attempts=0
-        checks=0
-        sleep "${CALIBRATE_FIRST_BOOT_DELAY:-90}"
-        # Give up after ~6h or 6 real attempts; the next boot tries again.
-        while [ "$checks" -lt 360 ] && [ "$attempts" -lt 6 ]; do
-            [ "$(cat "$marker" 2>/dev/null)" = "$version" ] && exit 0
-            checks=$((checks + 1))
-            if ! ping -c 1 -W 5 8.8.8.8 >/dev/null 2>&1; then
-                sleep 60
-                continue
-            fi
-            # A busy executor may be calibrating right now: not an attempt.
-            lock_pid="$(cat "$SCRIPT_DIR/cache/executor.lock/pid" 2>/dev/null)"
-            if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
-                sleep 60
-                continue
-            fi
-            attempts=$((attempts + 1))
-            echo "[SYS][SERVICE] Pending calibration: attempt $attempts" >> "$SERVICES_LOGS"
-            EVENT_NAME=first_boot_calibrate FORCE_CALIBRATE=1 \
-                LOG_DIR="$SCRIPT_DIR/logs" POLICY_LOG="$SCRIPT_DIR/logs/policy.log" \
-                /system/bin/sh "$executor" >> "$SCRIPT_DIR/logs/policy.log" 2>&1
-            sleep 60
-        done
-    ) &
-}
-
-start_pending_calibration
+# Once per ROM build, low priority and well after boot.
+(
+    sleep "${PROP_AUDIT_DELAY:-240}"
+    nice -n 19 /system/bin/sh "$SCRIPT_DIR/addon/functions/prop_audit.sh" "$SCRIPT_DIR" ||
+        echo "[SYS][SERVICE][WARN] Property audit did not complete" >> "$SERVICES_LOGS"
+) &
 
 # Bootloader spoof is runtime-only (applied via Kitsune-Re app, resetprop -n in memory).
 # No boot-time props are set here to avoid bootloops on sensitive devices.

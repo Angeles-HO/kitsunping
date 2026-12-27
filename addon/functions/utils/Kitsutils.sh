@@ -56,8 +56,7 @@ set_permissions_module() {
             "$modpath/addon/bc" \
             "$modpath/addon/ip" \
             "$modpath/addon/iw" \
-            "$modpath/addon/ping" \
-            "$modpath/addon/Volume-Key-Selector/tools"; do
+            "$modpath/addon/ping"; do
             [ -d "$d" ] && set_perm_recursive "$d" 0 0 0755 0755
         done
 
@@ -77,8 +76,6 @@ set_permissions_module() {
         [ -e "$modpath/addon/ip/ip" ] && set_perm "$modpath/addon/ip/ip" 0 0 0755
         [ -e "$modpath/addon/iw/iw" ] && set_perm "$modpath/addon/iw/iw" 0 0 0755
         [ -e "$modpath/addon/ping/ping" ] && set_perm "$modpath/addon/ping/ping" 0 0 0755
-        [ -e "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" ] && set_perm "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" 0 0 0755
-        [ -e "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" ] && set_perm "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" 0 0 0755
         [ -e "$modpath/bin/kitsunpingd" ] && set_perm "$modpath/bin/kitsunpingd" 0 0 0755
     else
         # Fallback: attempt operations but avoid masking errors with '|| true'. Log failures to help debugging.
@@ -101,8 +98,7 @@ set_permissions_module() {
             "$modpath/addon/jq" \
             "$modpath/addon/ip" \
             "$modpath/addon/iw" \
-            "$modpath/addon/ping" \
-            "$modpath/addon/Volume-Key-Selector/tools"; do
+            "$modpath/addon/ping"; do
             if [ -d "$dir" ]; then
                 if ! find "$dir" -type f -exec chmod 0755 {} \; 2>/dev/null; then
                     [ -n "$log_file" ] && echo "[WARN] chmod 0755 failed in $dir" >> "$log_file"
@@ -119,8 +115,6 @@ set_permissions_module() {
             "$modpath/installer/uninstall.sh" \
             "$modpath/service.sh" \
             "$modpath/post-fs-data.sh" \
-            "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" \
-            "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" \
             "$modpath/addon/ip/ip" \
             "$modpath/addon/iw/iw" \
             "$modpath/addon/ping/ping" \
@@ -796,9 +790,17 @@ apply_profile_runtime_resetprops() {
         return 1
     }
 
+    if [ -f "${NEWMODPATH:-$MODDIR}/addon/functions/prop_audit.sh" ]; then
+        . "${NEWMODPATH:-$MODDIR}/addon/functions/prop_audit.sh"
+    fi
+
     apply_prop() {
         pkey="$1"
         pval="$2"
+        # Skip names that nothing on this ROM reads (see prop_audit.sh).
+        if command -v kp_prop_is_read >/dev/null 2>&1; then
+            kp_prop_is_read "${NEWMODPATH:-$MODDIR}" "$pkey" || return 0
+        fi
         if "$rp_bin" -n "$pkey" "$pval" >>"$log_file" 2>&1; then
             [ -n "$log_file" ] && echo "[SYS][PROFILE] resetprop -n $pkey $pval" >> "$log_file"
             return 0
@@ -875,7 +877,6 @@ apply_profile_runtime_resetprops() {
 }
 
 
-# how_to_proceed_with_calibration moved to calibration/calibrate.sh
 
 
 # Normaliza valores de sysctl (convierte comas a espacios cuando aplica)
@@ -888,7 +889,24 @@ normalize_sysctl_value() {
 
 # Actualizacion: Una funcion simple para agilizar el script y evitar la repeticion de codigo
 # └──Actualizacion: Cambie el nombre de la funcion a custom_write
+# True when two sysctl values match; the kernel reads back lists with tabs.
+kp_same_value() {
+    local other="$2" first
+    set -- $1
+    first="$*"
+    set -- $other
+    [ "$first" = "$*" ]
+}
+
 custom_write() {
+    # Nothing to do (and nothing to log) when the value is already in place.
+    if [ "$#" -eq 3 ] && [ -r "$2" ]; then
+        local present
+        # cat, not read: /proc/sys numbers are truncated by byte-wise reads.
+        present="$(cat "$2" 2>/dev/null)"
+        [ -n "$present" ] && kp_same_value "$present" "$1" && return 0
+    fi
+
     echo "[DEBUG]: Llamada a [custom_write()] con argumentos: ['$1'], ['$2'], ['$3']" >> "$SERVICES_LOGS"
 
     value="$1"
@@ -968,7 +986,8 @@ custom_write() {
 }
 
 apply_param_set() {
-    local value target_file log_text line_count ok_count fail_count
+    local value target_file log_text line_count ok_count fail_count cr
+    cr="$(printf '\r')"
     line_count=0
     ok_count=0
     fail_count=0
@@ -976,9 +995,13 @@ apply_param_set() {
     while IFS='|' read -r value target_file log_text; do
         line_count=$((line_count + 1))
 
-        value=$(printf '%s' "$value" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        target_file=$(printf '%s' "$target_file" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        log_text=$(printf '%s' "$log_text" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        # Trim with the shell itself: a subshell and two tools per field, on
+        # every line, cost more than the writes.
+        set -- $value
+        value="$*"
+        set -- $target_file
+        target_file="${1:-}"
+        log_text="${log_text%"$cr"}"
 
         [ -z "$value" ] && [ -z "$target_file" ] && [ -z "$log_text" ] && continue
         case "$value" in \#*) continue ;; esac

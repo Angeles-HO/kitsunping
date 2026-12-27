@@ -266,7 +266,11 @@ fi
 
 # ============= Signal Handling ==============
 # Handle TERM/INT signals to cleanup pidfile
-trap 'log_info "daemon stopped"; rm -f "$PID_FILE" 2>/dev/null; exit 0' TERM INT
+FG_WATCHER_PID=""
+FG_WAKE=0
+trap 'log_info "daemon stopped"; rm -f "$PID_FILE" 2>/dev/null; [ -n "$FG_WATCHER_PID" ] && kill "$FG_WATCHER_PID" 2>/dev/null; exit 0' TERM INT
+# Sent by fg_watcher.sh when an app with a profile comes or goes.
+trap 'FG_WAKE=1' USR2
 trap '_dev_reload_all; log_info "hot-reload complete (USR1)"' USR1
 
 # Bootstrap helpers and startup sequence are loaded by daemon_bootstrap.sh.
