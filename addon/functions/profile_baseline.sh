@@ -21,8 +21,9 @@ save_profile_baseline() {
     {
         printf '#%s\n' "$boot"
         for path in $(profile_sysctl_paths "$mod"/net_profiles/*_profile.sh | sort -u); do
-            value=""
-            { IFS= read -r value < "$path"; } 2>/dev/null
+            # Not "read": numeric /proc/sys files only answer the first read,
+            # and mksh reads one byte at a time, so 512 comes back as 5.
+            value="$(cat "$path" 2>/dev/null)"
             # An "&&" list here would fail the whole block on an empty last file.
             if [ -n "$value" ]; then printf '%s|%s\n' "$value" "$path"; fi
         done
@@ -38,8 +39,7 @@ restore_profile_baseline() {
     while IFS='|' read -r value path; do
         [ -n "$path" ] || continue
         case "$keep" in *" $path "*) continue ;; esac
-        current=""
-        { IFS= read -r current < "$path"; } 2>/dev/null
+        current="$(cat "$path" 2>/dev/null)"
         [ "$current" = "$value" ] && continue
         { printf '%s\n' "$value" > "$path"; } 2>/dev/null
     done < "$out"

@@ -127,8 +127,9 @@ kp_same_value() {
 custom_write() {
     # Nothing to do (and nothing to log) when the value is already in place.
     if [ "$#" -eq 3 ] && [ -r "$2" ]; then
-        local present=""
-        { IFS= read -r present < "$2"; } 2>/dev/null
+        local present
+        # cat, not read: /proc/sys numbers are truncated by byte-wise reads.
+        present="$(cat "$2" 2>/dev/null)"
         [ -n "$present" ] && kp_same_value "$present" "$1" && return 0
     fi
 
