@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 7.0.4 - Unreleased
+
+- [removed] Network calibration. On a Galaxy S22 (Android 15) nothing reads the RIL category properties it changed, and changing them made no measurable difference. Installing no longer asks for a volume key.
+- [updated] The app's Calibrate button now measures which DNS server answers fastest. The result is recorded; the system DNS is not changed yet.
+- [fix] The previous DNS setup used `ndc resolver`, which current Android no longer accepts, so it had no effect.
+
 ## 7.0.3 - Beta Patch
 
 - [updated] Installing no longer waits for calibration. By default it now runs by itself after reboot, once there is internet. Volume Down calibrates during install; Volume Up applies fixed values.

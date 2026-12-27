@@ -10,7 +10,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
 cd "$ROOT"
-git ls-files -- addon bin calibration core installer lib META-INF models \
+git ls-files -- addon bin core installer lib META-INF models \
     net_profiles network policy 'tools/*.sh' LICENSE module.prop system.prop \
     target.prop update.json setup.sh |
     grep -v -e '/README\.md$' -e '^tools/build_zip\.sh$' -e '^tools/release\.sh$' |

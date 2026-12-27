@@ -13,7 +13,7 @@
 # DONE: Keep APK JSON schema/timestamps (epoch seconds) documented with minimal fields applied_profile/props_applied/calibrate_state/ts
 # DONE: Explain debounce vs INTERVAL coupling (daemon) and consider fractional debounce
 # FIX: ensure calibration gating/JSON keep epoch seconds (do not mix /proc/uptime) to stay compatible with daemon/network_policy
-# REFACTOR: KPI functions split into executor_kpi.sh, calibration logic split into executor_calibrate.sh
+# REFACTOR: KPI functions split into executor_kpi.sh
 SCRIPT_DIR="${0%/*}"            # kitsunping/policy/executor
 MODDIR="${SCRIPT_DIR%/policy/executor}"     # kitsunping (root of the module)
 
@@ -30,18 +30,10 @@ SRD_ERRORS="$MODDIR/addon/functions/debug/shared_errors.sh"
 KITSUTILS_SH="$MODDIR/addon/functions/utils/Kitsutils.sh"
 CORE_SH="$MODDIR/addon/functions/core.sh"
 POLICY_COMMON_SH="$MODDIR/addon/functions/policy_common.sh"
-CALIBRATE_SH="$MODDIR/calibration/calibrate.sh"
-if [ ! -f "$CALIBRATE_SH" ]; then
-    CALIBRATE_SH="$MODDIR/addon/Net_Calibrate/calibrate.sh"
-fi
-CALIBRATE_OUT="$MODDIR/logs/results.env"
 POLICY_EVENT_JSON="$MODDIR/cache/policy.event.json"
 EXECUTOR_KPI_HOURLY_FILE="$MODDIR/cache/executor.kpi.hourly"
 CALIBRATE_STATE_FILE="$MODDIR/cache/calibrate.state"
 CALIBRATE_TS_FILE="$MODDIR/cache/calibrate.ts"
-CALIBRATE_STREAK_FILE="$MODDIR/cache/calibrate.streak"
-CALIBRATE_POSTPONE_COUNT_FILE="$MODDIR/cache/calibrate.postpone.count"
-CALIBRATE_POSTPONE_TS_FILE="$MODDIR/cache/calibrate.postpone.ts"
 DAEMON_STATE_FILE="$MODDIR/cache/daemon.state"
 
 mkdir -p "$LOG_DIR" 2>/dev/null
@@ -169,18 +161,14 @@ case "$force_reapply_raw" in
     1|true|TRUE|yes|YES|on|ON) force_reapply=1 ;;
 esac
 
-force_calibrate_raw="${FORCE_CALIBRATE:-0}"
-force_calibrate=0
-case "$force_calibrate_raw" in
-    1|true|TRUE|yes|YES|on|ON) force_calibrate=1 ;;
-esac
-
 if [ "${EVENT_NAME:-}" = "user_requested_restart" ]; then
     force_reapply=1
 fi
 
+# The app's "Calibrate" button now runs the DNS detection.
+dns_requested=0
 if [ "${EVENT_NAME:-}" = "user_requested_calibrate" ]; then
-    force_calibrate=1
+    dns_requested=1
 fi
 
 # ---------------------------------------------------------------------------
@@ -249,8 +237,8 @@ current_profile=""
 skip_profile_apply=0
 
 if [ "$target_profile" = "$current_profile" ] && [ "$force_reapply" -ne 1 ]; then
-    if [ "$force_calibrate" -eq 1 ]; then
-        log_policy "Profile unchanged ($target_profile); forced calibrate requested"
+    if [ "$dns_requested" -eq 1 ]; then
+        log_policy "Profile unchanged ($target_profile); DNS detection requested"
         skip_profile_apply=1
     else
         log_policy "Profile unchanged ($target_profile)"
@@ -427,9 +415,9 @@ if [ "$skip_profile_apply" -eq 0 ]; then
         emit_policy_update_event "PROFILE_APPLIED"
     fi
 else
-    log_policy "Skipping profile reapply; calibration path only"
+    log_policy "Skipping profile reapply; DNS detection only"
     transition_status="skipped"
-    transition_reason="calibration_only"
+    transition_reason="dns_detection_only"
     update_executor_kpi_hourly 0 0 0 0
     log_policy "[executor] transition ${transition_from} -> ${transition_to} took 0ms status=${transition_status} reason=${transition_reason}"
     log_policy "[executor] kpi changes_hour=${KPI_CHANGES_HOUR} rollbacks_hour=${KPI_ROLLBACKS_HOUR} mean_apply_ms=${KPI_MEAN_APPLY_MS}"
@@ -463,27 +451,21 @@ if [ "$applied_profile" -eq 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Calibration phase -- tunables + sub-module
+# DNS detection (keeps the calibrate_state contract that the app reads)
 # ---------------------------------------------------------------------------
-calibrate_delay="${CALIBRATE_DELAY:-10}"
-calibrate_cooldown="${CALIBRATE_COOLDOWN:-1800}"
-calibrate_low_score="${CALIBRATE_SCORE_LOW:-40}"
-calibrate_low_streak_needed="${CALIBRATE_LOW_STREAK:-2}"
-settle_window="$calibrate_cooldown"
-calibrate_initial_on_boot_raw="${CALIBRATE_INITIAL_ON_BOOT:-0}"
-calibrate_initial_on_boot=0
-case "$calibrate_initial_on_boot_raw" in
-    1|true|TRUE|yes|YES|on|ON) calibrate_initial_on_boot=1 ;;
-esac
-CALIBRATE_LOCK_DIR="${CALIBRATE_LOCK_DIR:-$MODDIR/cache/calibrate.lock}"
-LOCK_HELD=0
-HEAVY_ACTIVITY_LOCK_HELD=0
-CALIBRATION_PRIORITY_SET=0
-CALIBRATE_FORCE_PRIORITY=0
-
-# Source calibration helpers + defines run_calibration_phase()
-. "$SCRIPT_DIR/executor_calibrate.sh"
-run_calibration_phase
+if [ "$dns_requested" -eq 1 ]; then
+    echo "running" | atomic_write "$CALIBRATE_STATE_FILE"
+    emit_policy_update_event "CALIBRATION_STARTED"
+    if MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh" >> "$POLICY_LOG" 2>&1; then
+        echo "completed" | atomic_write "$CALIBRATE_STATE_FILE"
+        epoch_now | atomic_write "$CALIBRATE_TS_FILE"
+        log_policy "Best DNS: $(tr '\n' ' ' < "$MODDIR/cache/dns.best")"
+    else
+        echo "failed" | atomic_write "$CALIBRATE_STATE_FILE"
+        log_policy_warn "DNS detection found no usable server"
+    fi
+    emit_policy_update_event "CALIBRATION_FINISHED"
+fi
 
 # ---------------------------------------------------------------------------
 # Final broadcast -- signals APK that this executor run is fully complete

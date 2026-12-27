@@ -56,8 +56,7 @@ set_permissions_module() {
             "$modpath/addon/bc" \
             "$modpath/addon/ip" \
             "$modpath/addon/iw" \
-            "$modpath/addon/ping" \
-            "$modpath/addon/Volume-Key-Selector/tools"; do
+            "$modpath/addon/ping"; do
             [ -d "$d" ] && set_perm_recursive "$d" 0 0 0755 0755
         done
 
@@ -77,8 +76,6 @@ set_permissions_module() {
         [ -e "$modpath/addon/ip/ip" ] && set_perm "$modpath/addon/ip/ip" 0 0 0755
         [ -e "$modpath/addon/iw/iw" ] && set_perm "$modpath/addon/iw/iw" 0 0 0755
         [ -e "$modpath/addon/ping/ping" ] && set_perm "$modpath/addon/ping/ping" 0 0 0755
-        [ -e "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" ] && set_perm "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" 0 0 0755
-        [ -e "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" ] && set_perm "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" 0 0 0755
     else
         # Fallback: attempt operations but avoid masking errors with '|| true'. Log failures to help debugging.
         if ! chown -R 0:0 "$modpath" 2>/dev/null; then
@@ -100,8 +97,7 @@ set_permissions_module() {
             "$modpath/addon/jq" \
             "$modpath/addon/ip" \
             "$modpath/addon/iw" \
-            "$modpath/addon/ping" \
-            "$modpath/addon/Volume-Key-Selector/tools"; do
+            "$modpath/addon/ping"; do
             if [ -d "$dir" ]; then
                 if ! find "$dir" -type f -exec chmod 0755 {} \; 2>/dev/null; then
                     [ -n "$log_file" ] && echo "[WARN] chmod 0755 failed in $dir" >> "$log_file"
@@ -118,8 +114,6 @@ set_permissions_module() {
             "$modpath/installer/uninstall.sh" \
             "$modpath/service.sh" \
             "$modpath/post-fs-data.sh" \
-            "$modpath/addon/Volume-Key-Selector/tools/arm/keycheck" \
-            "$modpath/addon/Volume-Key-Selector/tools/x86/keycheck" \
             "$modpath/addon/ip/ip" \
             "$modpath/addon/iw/iw" \
             "$modpath/addon/ping/ping" \
@@ -873,7 +867,6 @@ apply_profile_runtime_resetprops() {
 }
 
 
-# how_to_proceed_with_calibration moved to calibration/calibrate.sh
 
 
 # Normaliza valores de sysctl (convierte comas a espacios cuando aplica)

@@ -151,7 +151,6 @@ if [ -n "$INSTALL_SCRIPT" ]; then
   log_line " [i] install script found: $INSTALL_SCRIPT"
   chmod +x "$INSTALL_SCRIPT" || { log_line " [x] Failed to set executable permissions on install script"; exit 1; }
   set_perm "$INSTALL_SCRIPT" 0 0 0755 u:object_r:system_file:s0
-  set_perm "$MODPATH/addon/Net_Calibrate/calibrate.sh" 0 0 0755 u:object_r:system_file:s0
   . "$INSTALL_SCRIPT"
 else
   log_line " [x] install script not found (expected customize.sh or setup.sh), canceling installation"

@@ -98,28 +98,6 @@ kitsunping.router.infer_width=1
 persist.kitsunping.router.infer_width_2g=1
 kitsunping.router.infer_width_2g=1
 
-# ====== Calibration cache (Net_Calibrate) ======
-# Reuse previous BEST_* values when the provider/operator is the same and a quick ping validation looks good.
-persist.kitsunping.calibrate_cache_enable=1
-# Max cache age in seconds (default: 7 days)
-persist.kitsunping.calibrate_cache_max_age_sec=604800
-# Validation thresholds to reuse cache
-persist.kitsunping.calibrate_cache_rtt_ms=120
-persist.kitsunping.calibrate_cache_loss_pct=5
-# Require cache transport match (wifi/mobile) before reusing BEST_* values.
-# 1: strict match (recommended) | 0: allow legacy provider-only reuse
-persist.kitsunping.calibrate_cache_transport_strict=1
-# If ndc is unavailable, optionally set global net.dns* fallback props.
-# 0: disabled (recommended, avoid noisy/non-effective writes) | 1: enabled
-persist.kitsunping.calibrate_dns_setprop_fallback=0
-# Optional IPv6 calibration path controls.
-# 0: disabled (default) | 1: enabled
-persist.kitsunping.calibrate_ipv6_enable=1
-# IPv6 target used only when calibrate_ipv6_enable=1.
-persist.kitsunping.calibrate_ipv6_target=2001:4860:4860::8888
-# Enable granular latency scoring path in calibrate.sh (P90/P99).
-# 0: legacy scoring (avg+jitter+loss) | 1: granular scoring (avg+jitter+loss+p90+p99)
-persist.kitsunping.calibrate_granular_latency_enable=1
 # Optional custom profile applied once at daemon boot.
 # Values: none | stable | speed | gaming | benchmark_gaming | benchmark_speed
 persist.kitsunping.boot_profile=none
