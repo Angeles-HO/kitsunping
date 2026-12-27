@@ -70,9 +70,9 @@ network__mobile__transport_cycle() {
                 native_rsrp_score=$(echo "$signal_info" | "$JQ_BIN" -r 'try .rsrp_score // empty' 2>/dev/null)
                 native_sinr_score=$(echo "$signal_info" | "$JQ_BIN" -r 'try .sinr_score // empty' 2>/dev/null)
             else
-                signal_score=$(echo "$signal_info" | awk -F: '/quality_score/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
-                rsrp=$(echo "$signal_info" | awk -F: '/rsrp_dbm/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
-                sinr=$(echo "$signal_info" | awk -F: '/sinr_db/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
+                signal_score=$(echo "$signal_info" | awk -F: '/quality_score/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
+                rsrp=$(echo "$signal_info" | awk -F: '/rsrp_dbm/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
+                sinr=$(echo "$signal_info" | awk -F: '/sinr_db/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
                 signal_source=$(echo "$signal_info" | awk -F'"' '/"source"/ {print $4; exit}')
                 native_rsrp_score=$(echo "$signal_info" | awk -F: '/"rsrp_score"/ {gsub(/[^0-9-]/,"",$2); print $2; exit}')
                 native_sinr_score=$(echo "$signal_info" | awk -F: '/"sinr_score"/ {gsub(/[^0-9-]/,"",$2); print $2; exit}')

@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 7.0.2 - Beta Patch
+
+- [fix] Updating the module no longer replaces the original settings backup. If you updated from an earlier version, your backup may already contain module values.
+- [fix] Uninstalling now runs the cleanup: persistent properties from the backup are restored and Kitsunping properties are deleted.
+- [updated] SELinux stays enforcing during boot; the module no longer switches it to permissive.
+- [updated] ONNX inference and online learning are disabled by default until a real model is bundled.
+- [updated] The installer log shows the detected root manager (Magisk, KernelSU or APatch). KernelSU and APatch are not tested yet.
+- [new] Added `tools/build_zip.sh` to build the release ZIP from tracked files.
+
+## 7.0.1 - Beta Patch
+
+- [fix] Removed default application mappings to avoid unexpected profile changes.
+- [updated] Show the optional KitsunApp download link after installation outside recovery.
+- [docs] Explain system changes and the information useful for issue reports.
+
 ## 7.0 - Beta
 
 - [new] Added a local release gate script (`tools/release_gate_local.sh`) to validate version metadata consistency before publishing.

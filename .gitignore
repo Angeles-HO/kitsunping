@@ -46,3 +46,4 @@ testing/integration/device_runtime_scenarios.md
 report.md
 history/*
 artifacts/*
+dist/
