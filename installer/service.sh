@@ -517,9 +517,16 @@ start_daemon_supervisor() {
         return 1
     }
 
-    if command -v busybox >/dev/null 2>&1; then
-        daemon_shell="busybox sh"
-    fi
+    # In mksh printf is an external program, so every call forks. The root
+    # manager's BusyBox ash has it built in and runs most helpers as applets.
+    local bb
+    for bb in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox; do
+        if [ -x "$bb" ]; then
+            daemon_shell="$bb sh"
+            export ASH_STANDALONE=1
+            break
+        fi
+    done
 
     (
         while true; do
