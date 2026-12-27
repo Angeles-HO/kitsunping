@@ -524,6 +524,12 @@ start_pending_calibration() {
                 sleep 60
                 continue
             fi
+            # A busy executor may be calibrating right now: not an attempt.
+            lock_pid="$(cat "$SCRIPT_DIR/cache/executor.lock/pid" 2>/dev/null)"
+            if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
+                sleep 60
+                continue
+            fi
             attempts=$((attempts + 1))
             echo "[SYS][SERVICE] Pending calibration: attempt $attempts" >> "$SERVICES_LOGS"
             EVENT_NAME=first_boot_calibrate FORCE_CALIBRATE=1 \
