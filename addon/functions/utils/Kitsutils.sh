@@ -879,7 +879,23 @@ normalize_sysctl_value() {
 
 # Actualizacion: Una funcion simple para agilizar el script y evitar la repeticion de codigo
 # └──Actualizacion: Cambie el nombre de la funcion a custom_write
+# True when two sysctl values match; the kernel reads back lists with tabs.
+kp_same_value() {
+    local other="$2" first
+    set -- $1
+    first="$*"
+    set -- $other
+    [ "$first" = "$*" ]
+}
+
 custom_write() {
+    # Nothing to do (and nothing to log) when the value is already in place.
+    if [ "$#" -eq 3 ] && [ -r "$2" ]; then
+        local present=""
+        { IFS= read -r present < "$2"; } 2>/dev/null
+        [ -n "$present" ] && kp_same_value "$present" "$1" && return 0
+    fi
+
     echo "[DEBUG]: Llamada a [custom_write()] con argumentos: ['$1'], ['$2'], ['$3']" >> "$SERVICES_LOGS"
 
     value="$1"
@@ -959,7 +975,8 @@ custom_write() {
 }
 
 apply_param_set() {
-    local value target_file log_text line_count ok_count fail_count
+    local value target_file log_text line_count ok_count fail_count cr
+    cr="$(printf '\r')"
     line_count=0
     ok_count=0
     fail_count=0
@@ -967,9 +984,13 @@ apply_param_set() {
     while IFS='|' read -r value target_file log_text; do
         line_count=$((line_count + 1))
 
-        value=$(printf '%s' "$value" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        target_file=$(printf '%s' "$target_file" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        log_text=$(printf '%s' "$log_text" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        # Trim with the shell itself: a subshell and two tools per field, on
+        # every line, cost more than the writes.
+        set -- $value
+        value="$*"
+        set -- $target_file
+        target_file="${1:-}"
+        log_text="${log_text%"$cr"}"
 
         [ -z "$value" ] && [ -z "$target_file" ] && [ -z "$log_text" ] && continue
         case "$value" in \#*) continue ;; esac

@@ -24,3 +24,13 @@ restore_profile_baseline "$TMP_ROOT" unused
 [ "$(cat "$TMP_ROOT/restored")" = 20 ]
 
 printf '%s\n' 'ok'
+
+# A value already in place is not written again.
+eval "$(sed -n '/^kp_same_value() {$/,/^}$/p;/^custom_write() {$/,/^}$/p' "$ROOT_DIR/addon/functions/utils/Kitsutils.sh")"
+printf '4\t5\t6\n' > "$TMP_ROOT/same"
+chmod 0444 "$TMP_ROOT/same"
+SERVICES_LOGS="$TMP_ROOT/log"
+custom_write '4 5 6' "$TMP_ROOT/same" text
+[ ! -e "$TMP_ROOT/log" ]
+! kp_same_value '4 5 6' '4 5 7'
+printf '%s\n' 'ok'
