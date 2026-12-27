@@ -1,6 +1,9 @@
 #!/system/bin/sh
 # Applies the fastest public resolver as Android Private DNS (DNS over TLS).
-# Usage: auto_dns.sh apply|tick|restore
+# Usage: auto_dns.sh apply|select|tick|restore
+# The choice is cache/dns.app (set for the app in front), else
+# persist.kitsunping.dns_mode: auto (default), cloudflare, google, quad9,
+# system (leave Android's setting) or custom:<hostname> (not validated by us).
 # persist.kitsunping.dns_apply=0 turns it off and restores the previous setting.
 # A Private DNS the user chose is never replaced.
 SCRIPT_DIR="${0%/*}"
@@ -11,6 +14,8 @@ LOCK="$MODDIR/cache/dns.lock"
 # Persisted properties survive module updates, unlike cache/.
 APPLIED_PROP=persist.kitsunping.dns_applied
 ORIGINAL_PROP=persist.kitsunping.dns_original
+# What auto mode picked last, which may differ from what an app has in place.
+AUTO_PROP=persist.kitsunping.dns_auto
 RETRY_SEC="${DNS_RETRY_SEC:-600}"
 
 log_dns() { echo "[DNS] $*"; }
@@ -25,13 +30,27 @@ dot_host() {
     esac
 }
 
+# The address to probe: known names by IP, custom ones by name.
 dot_ip() {
     case "$1" in
         one.one.one.one) echo 1.1.1.1 ;;
         dns.google) echo 8.8.8.8 ;;
         dns.quad9.net) echo 9.9.9.9 ;;
-        *) return 1 ;;
+        *) echo "$1" ;;
     esac
+}
+
+dns_choice() {
+    local choice=""
+    [ -f "$MODDIR/cache/dns.app" ] && choice="$(cat "$MODDIR/cache/dns.app" 2>/dev/null)"
+    [ -n "$choice" ] || choice="$(getprop persist.kitsunping.dns_mode)"
+    echo "${choice:-auto}"
+}
+
+# Read by the app: what was asked for and what is in place.
+write_state() {
+    printf 'choice=%s\nhost=%s\nstatus=%s\nvalidated_by_us=%s\n' \
+        "$(dns_choice)" "$(getprop $APPLIED_PROP)" "$1" "$2" > "$MODDIR/cache/dns.state"
 }
 
 dot_reachable() {
@@ -114,21 +133,29 @@ ranked_public() {
     done < "$RESULTS" | sort -n
 }
 
-dns_apply() {
-    local measured applied current_ms best_ms best_ip ip ms host
+# Puts a server in place and keeps it only if Android validates it.
+use_host() {
+    local host="$1" applied
+    applied="$(getprop $APPLIED_PROP)"
+    if [ "$applied" = "$host" ] && is_ours "$host"; then return 0; fi
+    [ -n "$applied" ] || setprop $ORIGINAL_PROP \
+        "$(get_setting private_dns_mode):$(get_setting private_dns_specifier)"
+    put_setting private_dns_specifier "$host"
+    put_setting private_dns_mode hostname
+    setprop $APPLIED_PROP "$host"
+    dns_validated "$host" && return 0
+    log_dns "Android did not validate $host"
+    dns_restore
+    return 1
+}
 
-    if [ "$(getprop persist.kitsunping.dns_apply)" = "0" ]; then
-        dns_restore
-        MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh"
-        return
-    fi
-
+measure() {
     date +%s > "$LAST"
     MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh"
-    measured=$?
-    [ "$measured" -eq 0 ] || return "$measured"
-    may_manage || return 0
+}
 
+apply_auto() {
+    local host current_ms best_ms best_ip ip
     best_ms="" best_ip=""
     for ip in $(ranked_public | cut -d' ' -f2); do
         if dot_reachable "$ip"; then
@@ -140,32 +167,93 @@ dns_apply() {
     if [ -z "$best_ip" ]; then
         log_dns "No server reachable over TLS on this network"
         dns_restore
+        write_state blocked 1
         return 0
     fi
 
-    # Winners differ by noise; switch only for a clear gain.
-    applied="$(getprop $APPLIED_PROP)"
-    if [ -n "$applied" ]; then
-        ip="$(dot_ip "$applied")"
+    # Winners differ by noise; leave the previous pick only for a clear gain.
+    host="$(getprop $AUTO_PROP)"
+    if [ -n "$host" ]; then
+        ip="$(dot_ip "$host")"
         current_ms="$(ranked_public | grep " $ip\$" | cut -d' ' -f1)"
         if [ -n "$current_ms" ] && [ "$current_ms" -le $((best_ms + 20)) ] && dot_reachable "$ip"; then
-            return 0
+            best_ms="$current_ms"
+        else
+            host=""
         fi
     fi
+    [ -n "$host" ] || host="$(dot_host "$best_ip")"
 
-    host="$(dot_host "$best_ip")"
-    [ "$applied" = "$host" ] && return 0
-    [ -n "$applied" ] || setprop $ORIGINAL_PROP \
-        "$(get_setting private_dns_mode):$(get_setting private_dns_specifier)"
-    put_setting private_dns_specifier "$host"
-    put_setting private_dns_mode hostname
-    setprop $APPLIED_PROP "$host"
-    if dns_validated "$host"; then
+    if use_host "$host"; then
+        setprop $AUTO_PROP "$host"
         log_dns "Private DNS set to $host (${best_ms} ms)"
+        write_state applied 1
     else
-        log_dns "Android did not validate $host"
-        dns_restore
+        write_state blocked 1
     fi
+}
+
+apply_fixed() {
+    local host="$1" validated="$2"
+    if dot_reachable "$(dot_ip "$host")" && use_host "$host"; then
+        log_dns "Private DNS set to $host"
+        write_state applied "$validated"
+    else
+        log_dns "$host is not usable on this network"
+        dns_restore
+        write_state blocked "$validated"
+    fi
+}
+
+# dns_apply apply: measure again. dns_apply select: only change the server.
+dns_apply() {
+    local choice host measured=0
+
+    if [ "$(getprop persist.kitsunping.dns_apply)" = "0" ]; then
+        dns_restore
+        write_state system 1
+        [ "$1" = "select" ] || measure
+        return
+    fi
+
+    choice="$(dns_choice)"
+    if [ "$1" = "apply" ] || { [ "$choice" = "auto" ] && [ ! -s "$RESULTS" ]; }; then
+        measure
+        measured=$?
+    fi
+
+    case "$choice" in
+        auto)
+            [ "$measured" -eq 0 ] || return "$measured"
+            if may_manage; then apply_auto; else write_state user 1; fi
+            ;;
+        system)
+            dns_restore
+            write_state system 1
+            ;;
+        cloudflare|google|quad9|custom:*)
+            # An explicit choice may replace the user's Android setting, which
+            # is saved and restored; a later manual change still wins.
+            if [ -n "$(getprop $APPLIED_PROP)" ] && ! may_manage; then
+                write_state user 1
+                return 0
+            fi
+            case "$choice" in
+                cloudflare) apply_fixed one.one.one.one 1 ;;
+                google) apply_fixed dns.google 1 ;;
+                quad9) apply_fixed dns.quad9.net 1 ;;
+                *)
+                    host="${choice#custom:}"
+                    case "$host" in
+                        ''|-*|*[!A-Za-z0-9.-]*) write_state invalid 0 ;;
+                        *) apply_fixed "$host" 0 ;;
+                    esac
+                    ;;
+            esac
+            ;;
+        *) write_state invalid 0 ;;
+    esac
+    return "$measured"
 }
 
 # Cheap periodic check: leave a network that blocks port 853, retry later.
@@ -184,7 +272,7 @@ dns_tick() {
         }
     else
         [ -f "$LAST" ] && IFS= read -r last < "$LAST"
-        [ $(($(date +%s) - last)) -ge "$RETRY_SEC" ] && has_route && dns_apply
+        [ $(($(date +%s) - last)) -ge "$RETRY_SEC" ] && has_route && dns_apply apply
     fi
     return 0
 }
@@ -204,7 +292,8 @@ trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 trap 'exit 1' TERM INT
 
 case "${1:-apply}" in
-    apply) dns_apply ;;
+    apply) dns_apply apply ;;
+    select) dns_apply select ;;
     tick) dns_tick ;;
     restore) dns_restore ;;
 esac

@@ -28,6 +28,14 @@ run apply
 [ "$(value private_dns_mode)" = hostname ]
 [ "$(value private_dns_specifier)" = one.one.one.one ]
 
+# Auto mode goes back to its own pick after an app had another server.
+printf 'google' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = dns.google ]
+rm "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = one.one.one.one ]
+
 # A network blocking port 853 gets the previous setting back.
 touch "$T/state/blocked"
 run tick
@@ -49,5 +57,26 @@ printf 'hostname' > "$T/state/private_dns_mode"
 printf 'dns.adguard.com' > "$T/state/private_dns_specifier"
 run apply
 [ "$(value private_dns_specifier)" = dns.adguard.com ]
+
+# An explicit choice replaces it and "system" gives it back.
+printf 'cloudflare' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = one.one.one.one ]
+grep -q '^validated_by_us=1' "$T/mod/cache/dns.state"
+printf 'system' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = dns.adguard.com ]
+
+# A custom server is applied and marked as not validated by us.
+printf 'custom:dns.example.net' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = dns.example.net ]
+grep -q '^validated_by_us=0' "$T/mod/cache/dns.state"
+
+# A malformed custom name changes nothing.
+printf 'custom:bad;name' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = dns.example.net ]
+grep -q '^status=invalid' "$T/mod/cache/dns.state"
 
 printf '%s\n' 'ok'

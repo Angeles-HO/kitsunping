@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - [updated] App profiles apply a few seconds after opening the app, instead of after several daemon cycles.
 - [new] Properties that nothing on your ROM reads are no longer set. Checked in the background once per Android build (`persist.kitsunping.prop_filter=0` to disable).
 - [new] The fastest public DNS is applied as Android Private DNS and restored if the network blocks it or you uninstall (`persist.kitsunping.dns_apply=0` to disable). A Private DNS you set yourself is left alone.
+- [new] DNS can be chosen globally (`persist.kitsunping.dns_mode`) or per app (`dns:` in target.prop): auto, cloudflare, google, quad9, system or a custom host.
 - [updated] The app's Calibrate button now measures which DNS server answers fastest. The result is recorded; the system DNS is not changed yet.
 - [fix] The previous DNS setup used `ndc resolver`, which current Android no longer accepts, so it had no effect.
 
