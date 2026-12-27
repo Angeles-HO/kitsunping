@@ -4,9 +4,11 @@
 # state after boot, before any profile: switching first puts back every value
 # the new profile does not set itself.
 
-# /proc/sys paths written by a profile script.
+# Network paths written by a profile script. Nothing outside net/ is restored:
+# vm.dirty_ratio reads 0 when Android drives writeback through dirty_bytes, and
+# writing that 0 back stalls the whole device.
 profile_sysctl_paths() {
-    sed -n 's#^[^|\#]*|[[:space:]]*\(/proc/sys/[^|[:space:]]*\)[[:space:]]*|.*#\1#p' "$@" 2>/dev/null
+    sed -n 's#^[^|\#]*|[[:space:]]*\(/proc/sys/net/[^|[:space:]]*\)[[:space:]]*|.*#\1#p' "$@" 2>/dev/null
 }
 
 # save_profile_baseline <module dir>; taken once per boot.
@@ -37,7 +39,7 @@ restore_profile_baseline() {
 
     keep=" $(profile_sysctl_paths "$2" | tr '\n' ' ') "
     while IFS='|' read -r value path; do
-        [ -n "$path" ] || continue
+        case "$path" in ''|/proc/sys/vm/*) continue ;; esac
         case "$keep" in *" $path "*) continue ;; esac
         current="$(cat "$path" 2>/dev/null)"
         [ "$current" = "$value" ] && continue

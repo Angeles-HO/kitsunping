@@ -8,7 +8,7 @@ trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
 
 . "$ROOT_DIR/addon/functions/profile_baseline.sh"
 
-printf '%s\n' '1|/proc/sys/net/core/a|text' '# 2|/proc/sys/net/core/comment|x' '4 5 6|/proc/sys/net/ipv4/b|text' > "$TMP_ROOT/p.sh"
+printf '%s\n' '0|/proc/sys/vm/dirty_ratio|never restored' '1|/proc/sys/net/core/a|text' '# 2|/proc/sys/net/core/comment|x' '4 5 6|/proc/sys/net/ipv4/b|text' > "$TMP_ROOT/p.sh"
 [ "$(profile_sysctl_paths "$TMP_ROOT/p.sh")" = '/proc/sys/net/core/a
 /proc/sys/net/ipv4/b' ]
 
@@ -40,4 +40,7 @@ SERVICES_LOGS="$TMP_ROOT/log"
 custom_write '4 5 6' "$TMP_ROOT/same" text
 [ ! -e "$TMP_ROOT/log" ]
 ! kp_same_value '4 5 6' '4 5 7'
+# Profiles are about the network: none may touch memory settings.
+! grep -qE '^[^#|]+\|[[:space:]]*/proc/sys/vm/' "$ROOT_DIR"/net_profiles/*_profile.sh
+
 printf '%s\n' 'ok'
