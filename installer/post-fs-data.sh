@@ -8,19 +8,6 @@
 # Only run scripts in this mode if necessary.
 # ![Documentation oficial](https://topjohnwu.github.io/Magisk/guides.html#boot-scripts)
 # =============================================================================
-# Ensure SELinux is restored on exit
-# post-fs-data runs very early; avoid a broken trap if Kitsutils couldn't be sourced.
-set_selinux_enforce() {
-    # Usage: set_selinux_enforce <0|1> [logfile]
-    local mode="$1" logfile="$2"
-    case "$mode" in 0|1) :;; *) return 2;; esac
-    if command -v setenforce >/dev/null 2>&1; then
-        setenforce "$mode" 2>/dev/null
-    fi
-    [ -n "$logfile" ] && command -v getenforce >/dev/null 2>&1 && echo "[SYS][OK] SELinux temporary: $(getenforce)" >> "$logfile"
-    return 0
-}
-trap 'set_selinux_enforce 1 "$SERVICES_LOGS"' EXIT INT TERM
 # Global vars and paths
 MODDIR="${0%/*}"
 case "$MODDIR" in
@@ -69,12 +56,6 @@ CHIPSET=$(getprop ro.board.platform | tr '[:upper:]' '[:lower:]')
 # Set permissions and capture writability diagnostics in post-fs-data log
 set_permissions_module "$MODDIR" "$SERVICES_LOGS" 0
 
-# SELinux 
-# permissive 0 
-# enforcing 1
-log "Setting SELinux to permissive temporarily"
-set_selinux_enforce 0 "$SERVICES_LOGS"
-
 log "post-fs-data stage: skip running service.sh (Magisk late_start will run it)"
 
 
@@ -89,9 +70,6 @@ fi
 # if the chipset its not in the list, the module will apply some profiles, but for safety, are limited to the ones that are not related to wifi, because the module is focused on wifi performance, and the wifi profiles are the most risky to apply in a wrong chipset, so for non-Qualcomm/MediaTek devices, the module will apply some profiles, but for safety, are limited to the ones that are not related to wifi, because the module is focused on wifi performance, and the wifi profiles are the most risky to apply in a wrong chipset
 # if you want to include your chipset, please contact the developer with your device model and chipset information, and if possible, with a logcat of the module applying the profiles in your device, to help the developer to include your chipset in the future updates
 # github: github.com/Angeles-HO/Kitsunping
-
-log "Restoring SELinux enforcing"
-set_selinux_enforce 1 "$SERVICES_LOGS"
 
 log "Execution completed"
 # Exit 0 for no whait 40s to this script finish default by magisk

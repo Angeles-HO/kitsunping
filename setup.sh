@@ -94,8 +94,24 @@ repair_base_backup_if_empty() {
     fi
 }
 
+# Updates are unpacked into an empty directory, and only recovery runs
+# update-binary. Carry the first-install backup over from the active module.
+restore_previous_backups() {
+    module_id="${MODID:-Kitsunping}"
+    old_configs="/data/adb/modules/$module_id/configs"
+    [ "$old_configs" = "$NEWMODPATH/configs" ] && return 0
+
+    for old_backup in "$old_configs"/kitsuneping_original_backup*.conf; do
+        [ -s "$old_backup" ] || continue
+        mkdir -p "$NEWMODPATH/configs"
+        cp -f "$old_backup" "$NEWMODPATH/configs/" 2>/dev/null ||
+            log_warning "Could not keep previous backup: $old_backup"
+    done
+}
+
 # Initial backup (only once)
 log_info "Creating backup of original settings..."
+restore_previous_backups
 backup_base_file="$NEWMODPATH/configs/kitsuneping_original_backup.conf"
 repair_base_backup_if_empty "$backup_base_file"
 backup_base_preexisting=0
@@ -122,6 +138,15 @@ MODULE_VERSION_SHOW="${MODVERS:-${MODVER:-}}"
 [ -z "$MODULE_VERSION_SHOW" ] && MODULE_VERSION_SHOW="$(grep -m1 '^version=' "$module_prop_file" 2>/dev/null | cut -d= -f2-)"
 [ -z "$MODULE_VERSION_SHOW" ] && MODULE_VERSION_SHOW="unknown"
 
+# KernelSU and APatch also expose MAGISK_VER_CODE, so check them first.
+if [ "${KSU:-false}" = "true" ]; then
+    ROOT_MANAGER="KernelSU (${KSU_VER_CODE:-?})"
+elif [ "${APATCH:-false}" = "true" ]; then
+    ROOT_MANAGER="APatch (${APATCH_VER_CODE:-?})"
+else
+    ROOT_MANAGER="Magisk (${MAGISK_VER_CODE:-?})"
+fi
+
 # --- Installation info ---
 echo "${divider}"
 echo "❖ Information"
@@ -130,6 +155,7 @@ echo "Date      : ${dte}"
 echo "Improviser: ${improviserr}"
 echo "Module    : ${MODULE_ID_SHOW}"
 echo "Version   : ${MODULE_VERSION_SHOW}"
+echo "Root      : ${ROOT_MANAGER}"
 echo "${divider}"
 echo "❖ Device Info"
 echo "${divider}"

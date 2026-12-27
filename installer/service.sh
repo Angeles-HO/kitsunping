@@ -56,24 +56,6 @@ else
         . "$ALT_COMMON"
     else
         echo "[SYS][WARN]: Could not load $COMMON_UTIL or $ALT_COMMON" >> "$SERVICES_LOGS"
-        set_selinux_enforce() {
-            enforce_state="$1"
-            if [ "$(id -u)" -ne 0 ]; then
-                echo "[SYS][ERROR]: root required" >> "$SERVICES_LOGS"
-                return 1
-            fi
-            case "$enforce_state" in
-                0|1) :;;
-                *) echo "[SYS][ERROR]: Invalid value: $enforce_state" >> "$SERVICES_LOGS"; return 2 ;;
-            esac
-            if setenforce "$enforce_state"; then
-                echo "[SYS][OK]: Temporary SELinux: $(getenforce)" >> "$SERVICES_LOGS"
-            else
-                echo "[SYS][ERROR]: setenforce failed" >> "$SERVICES_LOGS"
-                return 3
-            fi
-            return 0
-        }
     fi
 fi
 
@@ -402,8 +384,7 @@ if [ "$SKIP_SERVICE_MAIN" = "1" ]; then
     return 0 2>/dev/null || exit 0
 fi
 
-set_selinux_enforce 0
-
+# SELinux stays enforcing: these writes work from the Magisk domain.
 while [ "$(getprop sys.boot_completed)" != "1" ]; do
     sleep 1
 done
@@ -512,8 +493,6 @@ else
     start_daemon_supervisor || true
 fi
 
-
-set_selinux_enforce 1
 
 # Bootloader spoof is runtime-only (applied via Kitsune-Re app, resetprop -n in memory).
 # No boot-time props are set here to avoid bootloops on sensitive devices.

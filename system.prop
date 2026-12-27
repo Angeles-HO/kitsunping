@@ -22,11 +22,11 @@ kitsunping.sigmoid.gamma=0.3
 
 # Optional ONNX adaptive inference controls (Phase 2 scaffold)
 # 1: enable adaptive inference layer | 0: disable
-persist.kitsunping.onnx.enable=1
-kitsunping.onnx.enable=1
+persist.kitsunping.onnx.enable=0
+kitsunping.onnx.enable=0
 # 1: enable online adaptive learning (weight updates) | 0: keep static weights
-persist.kitsunping.onnx.learning_enable=1
-kitsunping.onnx.learning_enable=1
+persist.kitsunping.onnx.learning_enable=0
+kitsunping.onnx.learning_enable=0
 # 1: force bundled base model path | 0: allow custom model_path override
 persist.kitsunping.onnx.use_default_model=1
 kitsunping.onnx.use_default_model=1
