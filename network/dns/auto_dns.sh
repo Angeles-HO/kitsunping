@@ -82,8 +82,8 @@ dns_restore() {
     [ -n "$applied" ] || return 0
     if is_ours "$applied"; then
         original="$(getprop $ORIGINAL_PROP)"
-        put_setting private_dns_specifier "${original#*|}"
-        put_setting private_dns_mode "${original%%|*}"
+        put_setting private_dns_specifier "${original#*:}"
+        put_setting private_dns_mode "${original%%:*}"
         log_dns "Previous Private DNS restored"
     fi
     setprop $APPLIED_PROP ""
@@ -156,7 +156,7 @@ dns_apply() {
     host="$(dot_host "$best_ip")"
     [ "$applied" = "$host" ] && return 0
     [ -n "$applied" ] || setprop $ORIGINAL_PROP \
-        "$(get_setting private_dns_mode)|$(get_setting private_dns_specifier)"
+        "$(get_setting private_dns_mode):$(get_setting private_dns_specifier)"
     put_setting private_dns_specifier "$host"
     put_setting private_dns_mode hostname
     setprop $APPLIED_PROP "$host"

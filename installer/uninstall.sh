@@ -30,7 +30,7 @@ if [ -n "$dns_applied" ]; then
         until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 5; done
         sleep 10
         [ "$(settings get global private_dns_specifier)" = "$dns_applied" ] || exit 0
-        for pair in "private_dns_specifier=${dns_original#*|}" "private_dns_mode=${dns_original%%|*}"; do
+        for pair in "private_dns_specifier=${dns_original#*:}" "private_dns_mode=${dns_original%%:*}"; do
             if [ -n "${pair#*=}" ]; then
                 settings put global "${pair%%=*}" "${pair#*=}"
             else

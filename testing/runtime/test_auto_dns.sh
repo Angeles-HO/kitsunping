@@ -32,6 +32,7 @@ run apply
 touch "$T/state/blocked"
 run tick
 [ ! -f "$T/state/private_dns_mode" ]
+[ ! -f "$T/state/private_dns_specifier" ]
 [ -z "$(value persist.kitsunping.dns_applied)" ]
 rm "$T/state/blocked"
 
