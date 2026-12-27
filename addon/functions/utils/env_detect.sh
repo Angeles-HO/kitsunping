@@ -181,6 +181,10 @@ detect_ping_binary() {
         PING_BIN="$c"
     fi
 
+    # Standalone BusyBox reports its own applet, whose output differs. Keep the
+    # system ping so latency measurements stay comparable.
+    [ -z "$PING_BIN" ] && [ -x /system/bin/ping ] && PING_BIN=/system/bin/ping
+
     # Next try common locations
     if [ -z "$PING_BIN" ]; then
         for c in \
