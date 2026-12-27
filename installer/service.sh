@@ -393,6 +393,13 @@ echo "[SYS][SERVICE] Boot completed, applying configurations..." >> "$SERVICES_L
 
 apply_network_optimizations  || echo "[SYS][SERVICE] Error applying base optimizations" >> "$SERVICES_LOGS"
 
+# Starting point for profile switches; must run before the daemon.
+if [ -f "$SCRIPT_DIR/addon/functions/profile_baseline.sh" ]; then
+    . "$SCRIPT_DIR/addon/functions/profile_baseline.sh"
+    save_profile_baseline "$SCRIPT_DIR" ||
+        echo "[SYS][SERVICE][WARN] Could not save the profile baseline" >> "$SERVICES_LOGS"
+fi
+
 DAEMON_SH="$SCRIPT_DIR/addon/daemon/daemon.sh"
 DAEMON_PID_FILE="$SCRIPT_DIR/cache/daemon.pid"
 DAEMON_SUPERVISOR_PID_FILE="$SCRIPT_DIR/cache/daemon.supervisor.pid"

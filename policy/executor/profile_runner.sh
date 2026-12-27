@@ -214,6 +214,11 @@ run_profile_script() {
 
     profile_wifi_tweak_apply_for_profile "$profile_name"
 
+    if [ -f "$NEWMODPATH/addon/functions/profile_baseline.sh" ]; then
+        . "$NEWMODPATH/addon/functions/profile_baseline.sh"
+        restore_profile_baseline "$NEWMODPATH" "$profile_script"
+    fi
+
     echo "[SYS][SERVICE] Aplicando perfil: $profile_name ($profile_script)" >> "$SERVICES_LOGS_CALLED_BY_DAEMON"
     . "$profile_script" >>"$SERVICES_LOGS_CALLED_BY_DAEMON" 2>&1 || {
         echo "[SYS][SERVICE][ERROR] Fallo al aplicar perfil: $profile_name" >> "$SERVICES_LOGS_CALLED_BY_DAEMON"
