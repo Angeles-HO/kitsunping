@@ -25,6 +25,9 @@ while IFS= read -r line; do
     case "$pkg" in ''|\[*) continue ;; esac
     kill -0 "$DAEMON_PID" 2>/dev/null || break
 
+    # Newer than any periodic reading; the target engine trusts it for a while.
+    printf '%s %s\n' "$(date +%s)" "$pkg" > "$MODDIR/cache/target.fg.event"
+
     mapped=0
     grep -q "^[[:space:]]*${pkg}[[:space:]]*=" "$MODDIR/target.prop" 2>/dev/null && mapped=1
     [ "$mapped" -eq 1 ] || [ "$was_mapped" -eq 1 ] || continue

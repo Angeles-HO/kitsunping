@@ -196,6 +196,18 @@ network__app__dns_choice_set() {
 network__app__detect_foreground_package() {
     local out pkg pkg_win pkg_act native_pkg
 
+    # The watcher's event is newer than the sidecar's snapshot, which is only
+    # refreshed every few seconds.
+    local event_ts="" event_pkg=""
+    if [ -f "$MODDIR/cache/target.fg.event" ]; then
+        read -r event_ts event_pkg < "$MODDIR/cache/target.fg.event" 2>/dev/null || true
+        case "$event_ts" in ''|*[!0-9]*) event_ts=0 ;; esac
+        if [ -n "$event_pkg" ] && [ $(($(date +%s) - event_ts)) -lt 15 ]; then
+            printf '%s' "$event_pkg"
+            return 0
+        fi
+    fi
+
     native_pkg=""
     if command -v get_native_foreground_package >/dev/null 2>&1; then
         native_pkg="$(get_native_foreground_package 2>/dev/null || true)"
