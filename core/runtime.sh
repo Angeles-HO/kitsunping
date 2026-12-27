@@ -212,11 +212,29 @@ core_daemon_wait() {
     return 0
 }
 
+# Phase 1 of automatic tuning: DNS. Measured on each interface change, and
+# checked about once a minute. Runs in the background.
+core_daemon_dns_cycle() {
+    [ -f "$MODDIR/network/dns/auto_dns.sh" ] || return 0
+    local action=""
+    DNS_CYCLES=$((${DNS_CYCLES:-0} + 1))
+    if [ "${current_iface:-none}" != "none" ] && [ "$current_iface" != "${DNS_IFACE:-}" ]; then
+        DNS_IFACE="$current_iface"
+        action=apply
+    elif [ "$DNS_CYCLES" -ge 6 ]; then
+        action=tick
+    fi
+    [ -n "$action" ] || return 0
+    DNS_CYCLES=0
+    MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" "$action" >> "${POLICY_LOG:-/dev/null}" 2>&1 &
+}
+
 core_daemon_main_loop() {
     core_daemon_start_fg_watcher
     while true; do
         FG_WAKE=0
         core_daemon_iteration
+        core_daemon_dns_cycle
         core_daemon_wait "$INTERVAL"
     done
 }

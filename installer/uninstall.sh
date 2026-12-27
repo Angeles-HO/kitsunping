@@ -21,6 +21,25 @@ if [ -s "$backup_file" ]; then
     done < "$backup_file"
 fi
 
+# Put back the Private DNS the module replaced. The settings service only exists
+# after boot, so the values are read now and restored later.
+dns_applied="$(resetprop persist.kitsunping.dns_applied 2>/dev/null)"
+if [ -n "$dns_applied" ]; then
+    dns_original="$(resetprop persist.kitsunping.dns_original 2>/dev/null)"
+    (
+        until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 5; done
+        sleep 10
+        [ "$(settings get global private_dns_specifier)" = "$dns_applied" ] || exit 0
+        for pair in "private_dns_specifier=${dns_original#*|}" "private_dns_mode=${dns_original%%|*}"; do
+            if [ -n "${pair#*=}" ]; then
+                settings put global "${pair%%=*}" "${pair#*=}"
+            else
+                settings delete global "${pair%%=*}"
+            fi
+        done
+    ) >/dev/null 2>&1 &
+fi
+
 # Delete every property owned by the module, including persisted ones.
 resetprop -p 2>/dev/null |
     awk -F'[][]' '$2 ~ /^(persist\.)?kitsun/ { print $2 }' |

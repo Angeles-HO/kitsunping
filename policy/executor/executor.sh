@@ -456,7 +456,7 @@ fi
 if [ "$dns_requested" -eq 1 ]; then
     echo "running" | atomic_write "$CALIBRATE_STATE_FILE"
     emit_policy_update_event "CALIBRATION_STARTED"
-    if MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh" >> "$POLICY_LOG" 2>&1; then
+    if MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" apply >> "$POLICY_LOG" 2>&1; then
         echo "completed" | atomic_write "$CALIBRATE_STATE_FILE"
         epoch_now | atomic_write "$CALIBRATE_TS_FILE"
         log_policy "Best DNS: $(tr '\n' ' ' < "$MODDIR/cache/dns.best")"
