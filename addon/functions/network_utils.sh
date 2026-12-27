@@ -129,6 +129,9 @@ get_wifi_rssi_dbm() {
         fi
     fi
 
+    # A level of 0 means the driver does not report it.
+    [ "$rssi" = "0" ] && rssi=""
+
     # Fallback: dumpsys wifi (heavier)
     if [ -z "$rssi" ] && command_exists dumpsys; then
         rssi=$(dumpsys wifi 2>/dev/null | awk '

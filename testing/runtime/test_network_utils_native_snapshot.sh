@@ -94,4 +94,8 @@ printf '%s' "$native_signal" | grep -Fq '"source":"kitsunpingd"'
 printf '%s' "$native_signal" | grep -Fq '"rsrp_dbm":"-97"'
 printf '%s' "$native_signal" | grep -Fq '"sinr_db":"11"'
 
-printf '%s\n' "ok"
+printf '%s\n' "ok"# A native RSSI of 0 is not a reading.
+KITSUNPINGD_NATIVE_WIFI_RSSI=0
+kitsunpingd_snapshot_load() { return 0; }
+! get_native_wifi_rssi_dbm
+printf '%s\n' 'ok'

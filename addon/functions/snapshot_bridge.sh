@@ -110,9 +110,10 @@ get_native_current_iface() {
 
 get_native_wifi_rssi_dbm() {
     kitsunpingd_snapshot_load || return 1
+    # dBm is negative; some drivers report 0 in /proc/net/wireless.
     case "${KITSUNPINGD_NATIVE_WIFI_RSSI:-}" in
-        ''|-) return 1 ;;
-        *) printf '%s' "$KITSUNPINGD_NATIVE_WIFI_RSSI" ;;
+        -[1-9]*) printf '%s' "$KITSUNPINGD_NATIVE_WIFI_RSSI" ;;
+        *) return 1 ;;
     esac
 }
 
