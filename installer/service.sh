@@ -501,6 +501,41 @@ else
 fi
 
 
+# Calibration left pending by the installer: run it once the network is up.
+# The executor only calibrates on profile changes, so ask for it explicitly.
+start_pending_calibration() {
+    local executor="$SCRIPT_DIR/policy/executor/executor.sh"
+    local marker="$SCRIPT_DIR/cache/calibrate.install.version"
+    local version
+
+    version="$(sed -n 's/^versionCode=\([0-9]*\).*/\1/p' "$SCRIPT_DIR/module.prop" 2>/dev/null)"
+    [ -n "$version" ] && [ -f "$executor" ] || return 0
+    [ "$(cat "$marker" 2>/dev/null)" = "$version" ] && return 0
+
+    (
+        attempts=0
+        checks=0
+        sleep "${CALIBRATE_FIRST_BOOT_DELAY:-90}"
+        # Give up after ~6h or 6 real attempts; the next boot tries again.
+        while [ "$checks" -lt 360 ] && [ "$attempts" -lt 6 ]; do
+            [ "$(cat "$marker" 2>/dev/null)" = "$version" ] && exit 0
+            checks=$((checks + 1))
+            if ! ping -c 1 -W 5 8.8.8.8 >/dev/null 2>&1; then
+                sleep 60
+                continue
+            fi
+            attempts=$((attempts + 1))
+            echo "[SYS][SERVICE] Pending calibration: attempt $attempts" >> "$SERVICES_LOGS"
+            EVENT_NAME=first_boot_calibrate FORCE_CALIBRATE=1 \
+                LOG_DIR="$SCRIPT_DIR/logs" POLICY_LOG="$SCRIPT_DIR/logs/policy.log" \
+                /system/bin/sh "$executor" >> "$SCRIPT_DIR/logs/policy.log" 2>&1
+            sleep 60
+        done
+    ) &
+}
+
+start_pending_calibration
+
 # Bootloader spoof is runtime-only (applied via Kitsune-Re app, resetprop -n in memory).
 # No boot-time props are set here to avoid bootloops on sensitive devices.
 

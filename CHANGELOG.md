@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 7.0.3 - Beta Patch
+
+- [updated] Installing no longer waits for calibration. By default it now runs by itself after reboot, once there is internet. Volume Down calibrates during install; Volume Up applies fixed values.
+- [fix] Values calibrated after reboot are now kept across later reboots.
+- [fix] Fixed mode no longer triggers a calibration after reboot.
+- [fix] The volume key prompt ends after its timeout (10s by default) instead of waiting over a minute.
+- [updated] Lower CPU use: the daemon runs under the root manager's BusyBox.
+- [fix] Mobile signal values are parsed correctly on devices without jq.
+
 ## 7.0.2 - Beta Patch
 
 - [fix] Updating the module no longer replaces the original settings backup. If you updated from an earlier version, your backup may already contain module values.

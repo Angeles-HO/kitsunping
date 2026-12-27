@@ -54,9 +54,9 @@ network__mobile__transport_cycle() {
                 rsrp=$(echo "$signal_info" | "$JQ_BIN" -r 'try .rsrp_dbm // empty' 2>/dev/null)
                 sinr=$(echo "$signal_info" | "$JQ_BIN" -r 'try .sinr_db // empty' 2>/dev/null)
             else
-                signal_score=$(echo "$signal_info" | awk -F: '/quality_score/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
-                rsrp=$(echo "$signal_info" | awk -F: '/rsrp_dbm/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
-                sinr=$(echo "$signal_info" | awk -F: '/sinr_db/ {gsub(/[^0-9-\.]/,"",$2); print $2; exit}')
+                signal_score=$(echo "$signal_info" | awk -F: '/quality_score/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
+                rsrp=$(echo "$signal_info" | awk -F: '/rsrp_dbm/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
+                sinr=$(echo "$signal_info" | awk -F: '/sinr_db/ {gsub(/[^0-9.-]/,"",$2); print $2; exit}')
             fi
 
             rsrp_score=0
