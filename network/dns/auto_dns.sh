@@ -14,6 +14,8 @@ LOCK="$MODDIR/cache/dns.lock"
 # Persisted properties survive module updates, unlike cache/.
 APPLIED_PROP=persist.kitsunping.dns_applied
 ORIGINAL_PROP=persist.kitsunping.dns_original
+# What auto mode picked last, which may differ from what an app has in place.
+AUTO_PROP=persist.kitsunping.dns_auto
 RETRY_SEC="${DNS_RETRY_SEC:-600}"
 
 log_dns() { echo "[DNS] $*"; }
@@ -153,7 +155,7 @@ measure() {
 }
 
 apply_auto() {
-    local applied current_ms best_ms best_ip ip
+    local host current_ms best_ms best_ip ip
     best_ms="" best_ip=""
     for ip in $(ranked_public | cut -d' ' -f2); do
         if dot_reachable "$ip"; then
@@ -169,19 +171,22 @@ apply_auto() {
         return 0
     fi
 
-    # Winners differ by noise; switch only for a clear gain.
-    applied="$(getprop $APPLIED_PROP)"
-    if [ -n "$applied" ]; then
-        ip="$(dot_ip "$applied")"
+    # Winners differ by noise; leave the previous pick only for a clear gain.
+    host="$(getprop $AUTO_PROP)"
+    if [ -n "$host" ]; then
+        ip="$(dot_ip "$host")"
         current_ms="$(ranked_public | grep " $ip\$" | cut -d' ' -f1)"
         if [ -n "$current_ms" ] && [ "$current_ms" -le $((best_ms + 20)) ] && dot_reachable "$ip"; then
-            write_state applied 1
-            return 0
+            best_ms="$current_ms"
+        else
+            host=""
         fi
     fi
+    [ -n "$host" ] || host="$(dot_host "$best_ip")"
 
-    if use_host "$(dot_host "$best_ip")"; then
-        log_dns "Private DNS set to $(dot_host "$best_ip") (${best_ms} ms)"
+    if use_host "$host"; then
+        setprop $AUTO_PROP "$host"
+        log_dns "Private DNS set to $host (${best_ms} ms)"
         write_state applied 1
     else
         write_state blocked 1

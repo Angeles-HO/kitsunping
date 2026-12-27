@@ -28,6 +28,14 @@ run apply
 [ "$(value private_dns_mode)" = hostname ]
 [ "$(value private_dns_specifier)" = one.one.one.one ]
 
+# Auto mode goes back to its own pick after an app had another server.
+printf 'google' > "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = dns.google ]
+rm "$T/mod/cache/dns.app"
+run select
+[ "$(value private_dns_specifier)" = one.one.one.one ]
+
 # A network blocking port 853 gets the previous setting back.
 touch "$T/state/blocked"
 run tick
