@@ -45,7 +45,7 @@ fq_codel|/proc/sys/net/core/default_qdisc|default_qdisc changed to fq_codel (low
 512|/proc/sys/net/core/netdev_max_backlog|netdev_max_backlog reduced to avoid queue growth
 0|/proc/sys/net/core/netdev_tstamp_prequeue|netdev_tstamp_prequeue disabled for latency
 12582912|/proc/sys/net/core/wmem_max|wmem_max=12MiB
-12582912|/proc/sys/net/core/rmem_max|rmem_max=12MiB
+524288|/proc/sys/net/core/rmem_max|rmem_max=512KiB, keeps downloads from raising ping
 262144|/proc/sys/net/core/rmem_default|rmem_default=256KB
 262144|/proc/sys/net/core/wmem_default|wmem_default=256KB
 131072|/proc/sys/net/core/optmem_max|optmem_max=128KB
@@ -67,7 +67,7 @@ apply_param_set <<'EOF'
 1|/proc/sys/net/ipv4/tcp_sack|tcp_sack enabled
 1|/proc/sys/net/ipv4/tcp_fack|tcp_fack enabled
 1|/proc/sys/net/ipv4/tcp_window_scaling|tcp_window_scaling enabled
-4096 87380 12582912|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem (min,default,max=12MiB)
+4096 87380 524288|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem max=512KiB (about 20% less throughput, lower ping)
 4096 87380 12582912|/proc/sys/net/ipv4/tcp_wmem|tcp_wmem (min,default,max=12MiB)
 262144 524288 1048576|/proc/sys/net/ipv4/tcp_mem|tcp_mem conservative
 cubic|/proc/sys/net/ipv4/tcp_congestion_control|tcp_congestion_control kept on cubic for stable RTT
