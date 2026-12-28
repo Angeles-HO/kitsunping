@@ -63,11 +63,11 @@ This section documents the time-related behavior of the daemon.
 
 ### Work done on each loop
 
-- **DNS:** measured and applied when the interface changes; checked about once a minute (`network/dns/auto_dns.sh`). A failed attempt is retried after 10 minutes.
+- **DNS:** only when the user chose a resolver: applied when the interface changes and checked about once a minute (`network/dns/auto_dns.sh`).
 - **TCP buffers:** the applied profile's values are written back if Android replaced them.
 - **Foreground app:** a watcher wakes the daemon when the app in front changes, so per-app profiles apply within seconds.
 
-Network calibration was removed in 7.0.4. The app's Calibrate button now runs the DNS detection.
+Network calibration was removed in 7.0.4. The app's "Measure DNS" button measures DNS servers and records a suggestion.
 
 ### Policy event payload
 

@@ -1,9 +1,12 @@
 #!/system/bin/sh
-# Applies the fastest public resolver as Android Private DNS (DNS over TLS).
-# Usage: auto_dns.sh apply|select|tick|restore
+# Android Private DNS (DNS over TLS). Nothing is changed unless the user asks:
+# "recommend" (the app's Calibrate button) only records which public resolver
+# answers fastest, for the app to suggest.
+# Usage: auto_dns.sh apply|select|recommend|tick|restore
 # The choice is cache/dns.app (set for the app in front), else
-# persist.kitsunping.dns_mode: auto (default), cloudflare, google, quad9,
-# system (leave Android's setting) or custom:<hostname> (not validated by us).
+# persist.kitsunping.dns_mode: system (default, leave Android's setting), auto
+# (keep the fastest), cloudflare, google, quad9 or custom:<hostname> (not
+# validated by us).
 # persist.kitsunping.dns_apply=0 turns it off and restores the previous setting.
 # A Private DNS the user chose is never replaced.
 SCRIPT_DIR="${0%/*}"
@@ -44,7 +47,7 @@ dns_choice() {
     local choice=""
     [ -f "$MODDIR/cache/dns.app" ] && choice="$(cat "$MODDIR/cache/dns.app" 2>/dev/null)"
     [ -n "$choice" ] || choice="$(getprop persist.kitsunping.dns_mode)"
-    echo "${choice:-auto}"
+    echo "${choice:-system}"
 }
 
 # Read by the app: what was asked for and what is in place.
@@ -58,7 +61,13 @@ dot_reachable() {
         toybox nc -w 3 "$1" 853 </dev/null >/dev/null 2>&1
 }
 
-has_route() { ip route get 1.1.1.1 >/dev/null 2>&1; }
+# Android's own ip: the daemon's PATH may hold a bundled one that does not link.
+route_line() {
+    local ip=/system/bin/ip
+    [ -x "$ip" ] || ip=ip
+    "$ip" route get 1.1.1.1 2>/dev/null
+}
+has_route() { route_line >/dev/null; }
 
 get_setting() {
     local value
@@ -154,6 +163,32 @@ measure() {
     MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh"
 }
 
+# Kind of network in use, so the app can tell where a suggestion was measured.
+network_kind() {
+    case "$(route_line)" in
+        *"dev wlan"*) echo wifi ;;
+        *"dev rmnet"*|*"dev ccmni"*) echo mobile ;;
+        *) echo other ;;
+    esac
+}
+
+# Records the fastest usable public resolver without applying it.
+recommend() {
+    local ms ip host out="$MODDIR/cache/dns.recommended"
+    ranked_public | while read -r ms ip; do
+        dot_reachable "$ip" || continue
+        host="$(dot_host "$ip")"
+        case "$host" in
+            one.one.one.one) host=cloudflare ;;
+            dns.google) host=google ;;
+            dns.quad9.net) host=quad9 ;;
+        esac
+        printf 'choice=%s\nms=%s\nts=%s\nnet=%s\n' "$host" "$ms" "$(date +%s)" "$(network_kind)" > "$out.tmp.$$"
+        mv "$out.tmp.$$" "$out"
+        break
+    done
+}
+
 apply_auto() {
     local host current_ms best_ms best_ip ip
     best_ms="" best_ip=""
@@ -205,21 +240,25 @@ apply_fixed() {
     fi
 }
 
-# dns_apply apply: measure again. dns_apply select: only change the server.
+# apply and recommend put the choice in place; select only changes the server.
+# Test queries are sent only for "recommend" or when the choice is auto.
 dns_apply() {
     local choice host measured=0
 
     if [ "$(getprop persist.kitsunping.dns_apply)" = "0" ]; then
         dns_restore
         write_state system 1
-        [ "$1" = "select" ] || measure
+        [ "$1" = "recommend" ] || return 0
+        measure && recommend
         return
     fi
 
     choice="$(dns_choice)"
-    if [ "$1" = "apply" ] || { [ "$choice" = "auto" ] && [ ! -s "$RESULTS" ]; }; then
+    if [ "$1" = "recommend" ] ||
+        { [ "$choice" = "auto" ] && { [ "$1" = "apply" ] || [ ! -s "$RESULTS" ]; }; }; then
         measure
         measured=$?
+        [ "$measured" -ne 0 ] || recommend
     fi
 
     case "$choice" in
@@ -294,6 +333,7 @@ trap 'exit 1' TERM INT
 case "${1:-apply}" in
     apply) dns_apply apply ;;
     select) dns_apply select ;;
+    recommend) dns_apply recommend ;;
     tick) dns_tick ;;
     restore) dns_restore ;;
 esac

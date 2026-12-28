@@ -30,11 +30,10 @@ request, or an automatic decision can influence profile selection.
   `/proc/sys/vm` parameters, including swappiness and writeback thresholds.
 - **Android properties:** the module supplies module-specific properties and
   network, radio, and vendor properties. Support and behavior vary by device and root manager.
-- **Android Private DNS:** the fastest public resolver (Cloudflare, Google or
-  Quad9) is set as Private DNS. A Private DNS you chose yourself is left alone,
-  and the previous setting returns if the network blocks it or you uninstall.
-  Disable with `persist.kitsunping.dns_apply=0`; choose one with
-  `persist.kitsunping.dns_mode` or `dns:` in `target.prop`.
+- **Android Private DNS:** only when you choose a resolver (in the app, with
+  `persist.kitsunping.dns_mode` or with `dns:` in `target.prop`). Calibrating
+  suggests the fastest one. The previous setting returns if the network blocks
+  it or you uninstall.
 - **Wi-Fi controls:** certain profiles can change Android Wi-Fi settings and
   request Wi-Fi performance or low-latency modes when available.
 - **Module files:** configuration, cache, state, and logs are stored in the

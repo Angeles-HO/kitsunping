@@ -47,7 +47,7 @@ Android lag fix, Android ping reducer, Magisk network module, rooted Android net
 
 - Detects network context (for example, transport type and connection state).
 - Applies network profiles when state changes.
-- Sets the fastest public resolver as Android Private DNS (can be changed or disabled).
+- Suggests the fastest public DNS resolver, and applies one only if you choose it.
 - Stores diagnostic results in local logs and cache files.
 
 ### Technical highlights (from Docs)
@@ -115,7 +115,7 @@ Yes. Kitsunping detects network state and applies profile logic according to cur
 
 ### Is data sent to remote servers?
 
-The module has no telemetry and keeps logs/cache on the device. It does send DNS test queries and, by default, sets a public DNS resolver for the phone; see the privacy document.
+The module has no telemetry and keeps logs/cache on the device. It runs network probes, and changes the DNS resolver only if you choose one; see the privacy document.
 
 ## Acknowledgements
 
@@ -125,7 +125,7 @@ All credits belong to their respective authors.
 
 ## Privacy
 
-Kitsunping does **not** use telemetry. By default it sets a public resolver (Cloudflare, Google or Quad9) as the phone's Private DNS, so that provider receives your DNS queries.
+Kitsunping does **not** use telemetry. The phone's DNS is changed only if you choose a resolver; that provider then receives your DNS queries.
 
 - No background uploads.
 - No remote logging.

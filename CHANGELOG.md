@@ -9,12 +9,11 @@ All notable changes to this project will be documented in this file.
 - [fix] Switching profiles no longer keeps values from the previous one: anything the new profile does not set goes back to its value after boot.
 - [updated] App profiles apply a few seconds after opening the app, instead of after several daemon cycles.
 - [new] Properties that nothing on your ROM reads are no longer set. Checked in the background once per Android build (`persist.kitsunping.prop_filter=0` to disable).
-- [new] The fastest public DNS is applied as Android Private DNS and restored if the network blocks it or you uninstall (`persist.kitsunping.dns_apply=0` to disable). A Private DNS you set yourself is left alone.
-- [new] DNS can be chosen globally (`persist.kitsunping.dns_mode`) or per app (`dns:` in target.prop): auto, cloudflare, google, quad9, system or a custom host.
+- [new] "Measure DNS" in the app measures the public DNS servers and suggests the fastest. The phone's DNS is not changed unless you choose one; a chosen one is restored if the network blocks it or you uninstall.
+- [new] DNS can be chosen globally (`persist.kitsunping.dns_mode`) or per app (`dns:` in target.prop): system (default), auto, cloudflare, google, quad9 or a custom host.
 - [updated] Receive buffers now differ by profile: gaming 512 KiB (lower ping while downloading, less throughput), stable 4 MiB, speed 16 MiB.
 - [updated] Stable now turns TCP hystart on in the kernel (far fewer upload retransmissions); the other profiles leave it off. The property that claimed to do it had no effect.
 - [removed] `ro.telephony.default_network=9`, a network mode without 5G.
-- [updated] The app's Calibrate button now runs the DNS detection.
 - [fix] The previous DNS setup used `ndc resolver`, which current Android no longer accepts, so it had no effect.
 
 ## 7.0.3 - Beta Patch
