@@ -65,6 +65,7 @@ echo "[PROFILE] gaming (safe) done" >> "$profile_aplicated"
 apply_param_set <<'EOF'
 0|/proc/sys/net/ipv4/tcp_ecn|tcp_ecn disabled (latency/stability bias)
 1|/proc/sys/net/ipv4/tcp_sack|tcp_sack enabled
+0|/sys/module/tcp_cubic/parameters/hystart|hystart off
 1|/proc/sys/net/ipv4/tcp_fack|tcp_fack enabled
 1|/proc/sys/net/ipv4/tcp_window_scaling|tcp_window_scaling enabled
 4096 87380 524288|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem max=512KiB (about 20% less throughput, lower ping)

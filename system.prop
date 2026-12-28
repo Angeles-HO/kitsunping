@@ -125,7 +125,6 @@ ro.ril.gprsclass=34
 # Configuration of default network
 # 0: GSM/WCDMA (WCDMA preferred) 1: GSM 2: WCDMA 3: GSM/WCDMA (auto) 9: LTE/GSM/WCDMA 10: LTE 11: LTE/WCDMA 12: LTE/CDMA/EvDo
 # 13: LTE/CDMA/EvDo/GSM/WCDMA 22: LTE/TDSCDMA/CDMA/EvDo/GSM/WCDMA
-ro.telephony.default_network=9
 
 # --- Wi-Fi ---
 #wifi.interface=wlan0 (deprecated, uses a method to detect the main WiFi interface automatically)
