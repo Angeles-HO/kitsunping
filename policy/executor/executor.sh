@@ -165,7 +165,7 @@ if [ "${EVENT_NAME:-}" = "user_requested_restart" ]; then
     force_reapply=1
 fi
 
-# The app's "Calibrate" button now runs the DNS detection.
+# The app's "Calibrate" button measures DNS servers and records a suggestion.
 dns_requested=0
 if [ "${EVENT_NAME:-}" = "user_requested_calibrate" ]; then
     dns_requested=1
@@ -456,7 +456,7 @@ fi
 if [ "$dns_requested" -eq 1 ]; then
     echo "running" | atomic_write "$CALIBRATE_STATE_FILE"
     emit_policy_update_event "CALIBRATION_STARTED"
-    if MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" apply >> "$POLICY_LOG" 2>&1; then
+    if MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" recommend >> "$POLICY_LOG" 2>&1; then
         echo "completed" | atomic_write "$CALIBRATE_STATE_FILE"
         epoch_now | atomic_write "$CALIBRATE_TS_FILE"
         log_policy "Best DNS: $(tr '\n' ' ' < "$MODDIR/cache/dns.best")"

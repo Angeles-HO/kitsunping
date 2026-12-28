@@ -23,7 +23,18 @@ sed -i "s#/system/bin/sh#$T/bin/system-sh#" "$T/mod/network/dns/auto_dns.sh"
 run() { PATH="$T/bin:$PATH" sh "$T/mod/network/dns/auto_dns.sh" "$1" >/dev/null; }
 value() { cat "$T/state/$1" 2>/dev/null || :; }
 
-# Applies the fastest reliable public server, ignoring the operator's.
+# By default nothing is measured or changed.
+run apply
+[ ! -f "$T/mod/cache/dns.results" ]
+[ ! -f "$T/state/private_dns_mode" ]
+
+# Calibrating records a suggestion and still changes nothing.
+run recommend
+grep -qx 'choice=cloudflare' "$T/mod/cache/dns.recommended"
+[ ! -f "$T/state/private_dns_mode" ]
+
+# Auto, once chosen, applies the fastest reliable public server, ignoring the operator's.
+printf 'auto' > "$T/state/persist.kitsunping.dns_mode"
 run apply
 [ "$(value private_dns_mode)" = hostname ]
 [ "$(value private_dns_specifier)" = one.one.one.one ]
