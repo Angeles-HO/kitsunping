@@ -301,6 +301,21 @@ network__app__target_change_cooldown_ok() {
     [ "$elapsed" -ge "$cooldown_sec" ]
 }
 
+# Back to automatic after a mode picked by hand in the app: per-app rules and
+# network quality decide again.
+network__app__release_manual() {
+    local wanted=""
+    rm -f "$MODDIR/cache/policy.request.priority" 2>/dev/null
+    [ -f "$MODDIR/cache/policy.auto_request" ] &&
+        wanted="$(cat "$MODDIR/cache/policy.auto_request" 2>/dev/null)"
+    case "$wanted" in
+        stable|speed|gaming) printf '%s' "$wanted" > "$MODDIR/cache/policy.request" ;;
+        *) wanted="stable"; printf '%s' "$wanted" > "$MODDIR/cache/policy.request" ;;
+    esac
+    log_info "app_event=request_profile target=auto now=$wanted"
+    emit_event "$EV_REQUEST_PROFILE" "source=app_auto to=$wanted"
+}
+
 # -----------------------------------------------------------------------
 # App-event cycle — bridge between the companion app and policy.request.
 # Handles: profile request, calibrate/restart/start user events.
@@ -341,6 +356,9 @@ network__app__event_cycle() {
             profile_target="$app_event_data"
             [ "$profile_target" = "benchmark" ] && profile_target="benchmark_gaming"
             case "$profile_target" in
+                auto)
+                    network__app__release_manual
+                    ;;
                 stable|speed|gaming|benchmark_gaming|benchmark_speed)
                     prev_profile=""
                     [ -f "$MODDIR/cache/policy.request" ] && \
