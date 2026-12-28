@@ -229,12 +229,22 @@ core_daemon_dns_cycle() {
     MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/auto_dns.sh" "$action" >> "${POLICY_LOG:-/dev/null}" 2>&1 &
 }
 
+# Puts the profile's TCP buffers back if Android overwrote them.
+core_daemon_buffer_cycle() {
+    if ! command -v enforce_profile_targets >/dev/null 2>&1; then
+        [ -f "$MODDIR/addon/functions/profile_baseline.sh" ] || return 0
+        . "$MODDIR/addon/functions/profile_baseline.sh"
+    fi
+    enforce_profile_targets "$MODDIR"
+}
+
 core_daemon_main_loop() {
     core_daemon_start_fg_watcher
     while true; do
         FG_WAKE=0
         core_daemon_iteration
         core_daemon_dns_cycle
+        core_daemon_buffer_cycle
         core_daemon_wait "$INTERVAL"
     done
 }

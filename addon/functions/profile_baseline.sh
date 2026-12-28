@@ -46,3 +46,22 @@ restore_profile_baseline() {
         { printf '%s\n' "$value" > "$path"; } 2>/dev/null
     done < "$out"
 }
+
+# Android rewrites the TCP buffer sizes whenever the default network changes, so
+# the applied profile's values are remembered and put back.
+save_profile_targets() {
+    local mod="$1" path
+    [ -d "$mod/cache" ] || return 0
+    for path in ${KP_TARGET_PATHS:-/proc/sys/net/ipv4/tcp_rmem /proc/sys/net/ipv4/tcp_wmem}; do
+        [ -r "$path" ] && printf '%s|%s\n' "$(cat "$path")" "$path"
+    done > "$mod/cache/profile.tcp"
+}
+
+enforce_profile_targets() {
+    local file="$1/cache/profile.tcp" value path
+    [ -f "$file" ] || return 0
+    while IFS='|' read -r value path; do
+        [ -n "$value" ] && [ -w "$path" ] || continue
+        [ "$(cat "$path")" = "$value" ] || echo "$value" > "$path"
+    done < "$file"
+}

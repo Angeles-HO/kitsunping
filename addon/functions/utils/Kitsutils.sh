@@ -820,8 +820,6 @@ apply_profile_runtime_resetprops() {
             apply_prop "persist.data.df.dl_mode"       "5"
             apply_prop "persist.data.df.ul_mode"       "5"
             apply_prop "persist.data.df.mux_count"     "8"
-            # Keep cubic hystart off for high-throughput profiles (avoids premature exit of slow-start)
-            apply_prop "sys.tcp_cubic.hystart"         "0"
             # Larger initial receive window for fast connections
             apply_prop "net.tcp_def_init_rwnd"         "80"
             apply_prop "net.tcp.2g_init_rwnd"          "20"
@@ -833,8 +831,6 @@ apply_profile_runtime_resetprops() {
             apply_prop "persist.data.df.dl_mode"       "2"
             apply_prop "persist.data.df.ul_mode"       "2"
             apply_prop "persist.data.df.mux_count"     "4"
-            # Re-enable hystart for safety on congested/weak links
-            apply_prop "sys.tcp_cubic.hystart"         "1"
             apply_prop "net.tcp_def_init_rwnd"         "60"
             apply_prop "net.tcp.2g_init_rwnd"          "10"
             ;;

@@ -27,6 +27,7 @@ EOF
 apply_param_set <<'EOF'
 0|/proc/sys/net/ipv4/tcp_ecn|ECN disabled
 1|/proc/sys/net/ipv4/tcp_sack|SACK enabled
+0|/sys/module/tcp_cubic/parameters/hystart|hystart off
 1|/proc/sys/net/ipv4/tcp_fack|FACK enabled
 1|/proc/sys/net/ipv4/tcp_window_scaling|Window scaling enabled
 4096 262144 33554432|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem max 32MiB

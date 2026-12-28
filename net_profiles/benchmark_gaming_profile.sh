@@ -17,7 +17,7 @@ fq_codel|/proc/sys/net/core/default_qdisc|default qdisc fq_codel (hard latency b
 300|/proc/sys/net/core/netdev_budget_usecs|netdev_budget_usecs ultra latency bias
 256|/proc/sys/net/core/netdev_max_backlog|netdev_max_backlog minimized hard to cut queue growth
 4194304|/proc/sys/net/core/wmem_max|wmem_max 4MiB
-4194304|/proc/sys/net/core/rmem_max|rmem_max 4MiB
+524288|/proc/sys/net/core/rmem_max|rmem_max=512KiB, keeps downloads from raising ping
 65536|/proc/sys/net/core/wmem_default|wmem_default 64KiB
 65536|/proc/sys/net/core/rmem_default|rmem_default 64KiB
 16384|/proc/sys/net/core/optmem_max|optmem_max 16KiB
@@ -27,9 +27,10 @@ EOF
 apply_param_set <<'EOF'
 0|/proc/sys/net/ipv4/tcp_ecn|ECN disabled
 1|/proc/sys/net/ipv4/tcp_sack|SACK enabled
+0|/sys/module/tcp_cubic/parameters/hystart|hystart off
 1|/proc/sys/net/ipv4/tcp_fack|FACK enabled
 1|/proc/sys/net/ipv4/tcp_window_scaling|Window scaling enabled
-4096 16384 4194304|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem max 4MiB
+4096 87380 524288|/proc/sys/net/ipv4/tcp_rmem|tcp_rmem max=512KiB (about 20% less throughput, lower ping)
 4096 16384 4194304|/proc/sys/net/ipv4/tcp_wmem|tcp_wmem max 4MiB
 131072 262144 524288|/proc/sys/net/ipv4/tcp_mem|tcp_mem ultra latency cap
 cubic|/proc/sys/net/ipv4/tcp_congestion_control|CUBIC for stable minimum RTT
