@@ -14,7 +14,7 @@ Kitsunping is designed to work locally on the device.
 ## DNS
 
 By default the module leaves Android's DNS setting alone and sends no test
-queries. Pressing Calibrate in the app sends test queries to your operator's DNS
+queries. Pressing "Measure DNS" in the app sends test queries to your operator's DNS
 and to public resolvers, and suggests the fastest public one.
 
 Only if you choose a resolver (or "auto"), for the whole phone or for one app,

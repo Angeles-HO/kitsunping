@@ -67,7 +67,7 @@ This section documents the time-related behavior of the daemon.
 - **TCP buffers:** the applied profile's values are written back if Android replaced them.
 - **Foreground app:** a watcher wakes the daemon when the app in front changes, so per-app profiles apply within seconds.
 
-Network calibration was removed in 7.0.4. The app's Calibrate button measures DNS servers and records a suggestion.
+Network calibration was removed in 7.0.4. The app's "Measure DNS" button measures DNS servers and records a suggestion.
 
 ### Policy event payload
 

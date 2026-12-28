@@ -157,6 +157,15 @@ measure() {
     MODDIR="$MODDIR" /system/bin/sh "$MODDIR/network/dns/best_dns.sh"
 }
 
+# Kind of network in use, so the app can tell where a suggestion was measured.
+network_kind() {
+    case "$(ip route get 1.1.1.1 2>/dev/null)" in
+        *"dev wlan"*) echo wifi ;;
+        *"dev rmnet"*|*"dev ccmni"*) echo mobile ;;
+        *) echo other ;;
+    esac
+}
+
 # Records the fastest usable public resolver without applying it.
 recommend() {
     local ms ip host out="$MODDIR/cache/dns.recommended"
@@ -168,7 +177,7 @@ recommend() {
             dns.google) host=google ;;
             dns.quad9.net) host=quad9 ;;
         esac
-        printf 'choice=%s\nms=%s\nts=%s\n' "$host" "$ms" "$(date +%s)" > "$out.tmp.$$"
+        printf 'choice=%s\nms=%s\nts=%s\nnet=%s\n' "$host" "$ms" "$(date +%s)" "$(network_kind)" > "$out.tmp.$$"
         mv "$out.tmp.$$" "$out"
         break
     done
