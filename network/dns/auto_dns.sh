@@ -61,7 +61,13 @@ dot_reachable() {
         toybox nc -w 3 "$1" 853 </dev/null >/dev/null 2>&1
 }
 
-has_route() { ip route get 1.1.1.1 >/dev/null 2>&1; }
+# Android's own ip: the daemon's PATH may hold a bundled one that does not link.
+route_line() {
+    local ip=/system/bin/ip
+    [ -x "$ip" ] || ip=ip
+    "$ip" route get 1.1.1.1 2>/dev/null
+}
+has_route() { route_line >/dev/null; }
 
 get_setting() {
     local value
@@ -159,7 +165,7 @@ measure() {
 
 # Kind of network in use, so the app can tell where a suggestion was measured.
 network_kind() {
-    case "$(ip route get 1.1.1.1 2>/dev/null)" in
+    case "$(route_line)" in
         *"dev wlan"*) echo wifi ;;
         *"dev rmnet"*|*"dev ccmni"*) echo mobile ;;
         *) echo other ;;
