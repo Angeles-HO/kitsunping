@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## 7.0.4 - Unreleased
 
+- [new] The module card shows a banner in managers that support `banner=` in module.prop.
+
 - [fix] A mode picked in the app could not be released, which kept per-app rules blocked. The app can now return to Automatic.
 - [removed] Network calibration. On a Galaxy S22 (Android 15) nothing reads the RIL category properties it changed, and changing them made no measurable difference. Installing no longer asks for a volume key.
 - [removed] The speed profile no longer changes memory writeback or swappiness settings.
