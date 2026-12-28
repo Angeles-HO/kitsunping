@@ -11,7 +11,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 cd "$ROOT"
 git ls-files -- addon bin core installer lib META-INF models \
-    net_profiles network policy 'tools/*.sh' LICENSE module.prop system.prop \
+    net_profiles network policy 'tools/*.sh' LICENSE module.prop banner.webp system.prop \
     target.prop update.json setup.sh |
     grep -v -e '\.md$' -e '^tools/build_zip\.sh$' -e '^tools/release\.sh$' \
         -e '^tools/native_snapshot_metrics\.sh$' -e '^tools/network_discovery_v1_soak\.sh$' \
