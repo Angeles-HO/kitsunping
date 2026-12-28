@@ -47,14 +47,14 @@ Android lag fix, Android ping reducer, Magisk network module, rooted Android net
 
 - Detects network context (for example, transport type and connection state).
 - Applies network profiles when state changes.
-- Runs calibration when needed.
+- Sets the fastest public resolver as Android Private DNS (can be changed or disabled).
 - Stores diagnostic results in local logs and cache files.
 
 ### Technical highlights (from Docs)
 
 - Profile system with `speed`, `stable`, and `gaming` modes (see `Docs/10-runtime/network-profiles.md`).
 - Event-driven daemon flow for profile changes (`PROFILE_CHANGED`) with cache state tracking.
-- TCP/IP optimization references including congestion control (`bbr`), TCP window scaling, and SACK.
+- Per-profile TCP settings: receive buffer limits, hystart, congestion control (`bbr` only where the kernel has it) and SACK.
 - MTU optimization references (`ro.ril.set.mtusize`) for mobile data alignment.
 - Wi‑Fi and vendor-specific property references (Qualcomm / MediaTek dependent behavior).
 
@@ -63,11 +63,8 @@ Android lag fix, Android ping reducer, Magisk network module, rooted Android net
 ### Quick start
 
 1) Flash the ZIP in Magisk.
-2) During installation, choose static or automatic mode.
-3) Reboot the device.
-4) Check `logs/` and `cache/` to review activity and results.
-
-> Tip: You can start with a static fix for a fast first boot, then reboot and run manual calibration later when you have stable signal/time available.
+2) Reboot the device.
+3) Check `logs/` and `cache/` to review activity and results.
 
 ### CI and release validation
 
@@ -118,7 +115,7 @@ Yes. Kitsunping detects network state and applies profile logic according to cur
 
 ### Is data sent to remote servers?
 
-No. The module works locally and stores operational logs/cache on device only.
+The module has no telemetry and keeps logs/cache on the device. It does send DNS test queries and, by default, sets a public DNS resolver for the phone; see the privacy document.
 
 ## Acknowledgements
 
@@ -128,7 +125,7 @@ All credits belong to their respective authors.
 
 ## Privacy
 
-Kitsunping does **not** send data to remote servers and does **not** use telemetry.
+Kitsunping does **not** use telemetry. By default it sets a public resolver (Cloudflare, Google or Quad9) as the phone's Private DNS, so that provider receives your DNS queries.
 
 - No background uploads.
 - No remote logging.

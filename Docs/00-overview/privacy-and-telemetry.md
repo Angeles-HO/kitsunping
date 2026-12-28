@@ -6,10 +6,19 @@ This document explains what data Kitsunping reads, how it is used, where it is s
 
 Kitsunping is designed to work locally on the device.
 
-- It does **not** upload data to remote servers.
+- It does **not** upload your data to the project or to any server of its own.
 - It does **not** include telemetry.
-- It does **not** share data with third parties.
-- It only reads network/system information required to apply profiles and run calibration.
+- It only reads network/system information required to apply profiles and choose a DNS server.
+- By default it **changes which DNS server your phone uses** (see below).
+
+## DNS
+
+To pick a resolver the module sends test queries to your operator's DNS and to
+public resolvers, then sets the fastest public one as Android Private DNS. From
+then on that provider (Cloudflare, Google or Quad9, or the host you choose)
+receives your device's DNS queries, encrypted in transit, under its own privacy
+policy. To keep Android's own setting, use `persist.kitsunping.dns_mode=system`
+or `persist.kitsunping.dns_apply=0`.
 
 ## What data is used
 
@@ -39,7 +48,7 @@ Kitsunping has no telemetry pipeline.
 - No background data upload service
 - No remote event reporting
 
-All processing stays on-device unless the user manually exports/shares files.
+All processing stays on-device unless the user manually exports/shares files. Network probes and DNS queries do reach the servers they are sent to.
 
 ## App / Module / Router Data Exchange (KitsunRouter)
 

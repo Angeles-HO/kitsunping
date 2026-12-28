@@ -33,15 +33,9 @@ After installing `Kitsunping.zip` and rebooting, the daemon starts from Android 
 
 During normal use, the daemon checks network state on the configured interval and can also react immediately on event-based transitions.
 
-When conditions are met, the daemon emits events and spawns the **Executor**. The executor applies the target profile and decides if a calibration should run (cooldown + low-score streak).
+When conditions are met, the daemon emits events and spawns the **Executor**, which applies the target profile.
 
-When calibration is ongoing, the **executor/calibration pipeline** writes `cache/calibrate.state` and `cache/calibrate.ts`. These files can be polled by external clients (including the app) to display calibration status.
-
-To avoid interference between daemon probing and calibration pings, the daemon skips Wi‑Fi probes/penalties while `cache/calibrate.state=running`.
-
-Before applying BEST values from calibration via `resetprop` (without requiring reboot), the executor writes the currently applied profile to `policy.current`. The target engine is the sole writer of the desired profile in `policy.request`; Wi-Fi, mobile, and the alternative policy engine publish only `policy.auto_request` candidates. The executor treats a valid current request as authoritative over details from the event that woke it.
-
-Executor reads policy.target (target profile) and compares it to policy.current (last applied). If they differ, the executor applies the profile and updates policy.current, plus calibrate.* state to avoid repeated runs.
+The target engine is the sole writer of the desired profile in `policy.request`; Wi-Fi, mobile, and the alternative policy engine publish only `policy.auto_request` candidates. The executor treats a valid current request as authoritative over details from the event that woke it, compares it with `policy.current`, applies the profile when they differ and updates `policy.current`.
 
 When a profile change is required, the policy path resolves and executes the corresponding `*_profile.sh` script in `net_profiles/`.
 
@@ -49,7 +43,7 @@ When a profile change is required, the policy path resolves and executes the cor
 
 ## Timing and cadence
 
-This section documents the time-related behavior of the daemon/executor and how often calibration can run.
+This section documents the time-related behavior of the daemon.
 
 ### Daemon loop
 
@@ -67,105 +61,13 @@ This section documents the time-related behavior of the daemon/executor and how 
 - Conservative/battery-oriented example: `kitsunping.daemon.interval=15`, `persist.kitsunping.event_debounce_sec=20`.
 - Fractional debounce is not currently supported (integer seconds only). If finer responsiveness is needed, reduce `kitsunping.daemon.interval` instead of attempting decimal debounce values.
 
-### Executor / calibration cadence
+### Work done on each loop
 
-Calibration is not a periodic timer. It only runs when the executor is triggered (typically by an event or profile change) and the gating conditions allow it.
+- **DNS:** measured and applied when the interface changes; checked about once a minute (`network/dns/auto_dns.sh`). A failed attempt is retried after 10 minutes.
+- **TCP buffers:** the applied profile's values are written back if Android replaced them.
+- **Foreground app:** a watcher wakes the daemon when the app in front changes, so per-app profiles apply within seconds.
 
-- **Cooldown**: `CALIBRATE_COOLDOWN` (seconds, default: 1800). Minimum time between calibrations.
-- **Low-score threshold**: `CALIBRATE_SCORE_LOW` (default: 40). If current score is below this, it contributes to the low-score streak.
-- **Low-score streak**: `CALIBRATE_LOW_STREAK` (default: 2). Minimum consecutive low scores required to allow calibration.
-- **Delay before calibration**: `CALIBRATE_DELAY` (seconds, default: 10). Passed to `calibrate_network_settings`.
-- **Timeout**: `CALIBRATE_TIMEOUT` (seconds, default: 600). Hard limit for calibration runtime.
-- **Settle margin**: `CALIBRATE_SETTLE_MARGIN` (seconds, default: 60). Reserved for post-run settling logic.
-- **Post-boot guard**: `CALIBRATE_BOOT_GUARD_SEC` (seconds, default: 1800). Automatic calibration is postponed during this window after every completed boot; an explicit manual request bypasses it. A successful automatic calibration during installation records its module version, so it is not repeated on the first reboot.
-
-### State flow and lock
-
-- `cache/calibrate.state` transitions: `idle` -> `running` -> one of `completed`, `aborted`, `failed`, or `timed_out`. A gate that does not start a child records `postponed`; stale `running` is recovered to `idle`. `cooling` remains accepted only as a compatibility value for existing state files.
-- `cache/calibrate.ts` records the last calibration run that actually started; boot and heavy-activity postponements use `calibrate.postpone.ts` and do not reset this timestamp.
-- The executor uses a lock directory (`cache/calibrate.lock`) to prevent overlapping calibrations across concurrent runs.
-- The lock is released once the run finishes, and the state persists in `calibrate.state` for cooldown gating.
-
-### Heavy-activity race prevention model
-
-This model combines **signal + mutex** to avoid overlapping expensive operations:
-
-**Simple explanation:**
-
-- Think of this like one narrow door: only one heavy task can pass at a time.
-- If the daemon is busy doing heavy router work, calibration waits.
-- If calibration has waited too long, it raises priority so daemon heavy work pauses briefly and calibration can run.
-- This avoids two heavy tasks fighting each other and keeps the phone/network more stable.
-
-- **Signal**: `kitsunping.heavy_load` (active heavy tasks counter).
-- **Mutex**: `cache/heavy_activity.lock` (exclusive lock between daemon heavy windows and executor calibration).
-
-#### Normal flow
-
-1. Daemon enters a heavy router window (experimental parsing/cache path).
-2. Daemon acquires `cache/heavy_activity.lock`.
-3. Daemon increments `kitsunping.heavy_load`.
-4. Daemon executes heavy work.
-5. Daemon decrements `kitsunping.heavy_load`.
-6. Daemon releases `cache/heavy_activity.lock`.
-7. Executor, when triggered, checks both:
-    - `kitsunping.heavy_load <= HEAVY_LOAD_MAX_FOR_CALIBRATE` (default max = 0), and
-    - lock availability.
-8. If both pass, calibration continues normally.
-
-#### Explicit contention case (lock in action)
-
-Example: daemon starts heavy router sync at the same moment executor wants to calibrate.
-
-1. Daemon acquires `cache/heavy_activity.lock` first and sets `kitsunping.heavy_load=1`.
-2. Executor reaches calibrate gate:
-    - sees `heavy_load=1` and marks calibration as `postponed`, **or**
-    - if counter is stale but lock is busy, lock-acquire fails and calibration is still `postponed`.
-3. Executor does not run `calibrate.sh`; it updates `calibrate.state=postponed` and the starvation tracker (`calibrate.postpone.ts`).
-4. Daemon finishes heavy window, decrements counter to 0, releases lock.
-5. On next eligible executor trigger, calibration can run.
-
-This dual guard prevents race conditions even if one signal (counter or lock) is temporarily inconsistent.
-
-#### Starvation prevention (priority by time/retries)
-
-To avoid indefinite calibration postponement under frequent heavy activity, executor escalates to priority mode after thresholds:
-
-- `CALIBRATE_FORCE_AFTER_POSTPONES` (default: `12`): force mode if postponements reach this count.
-- `CALIBRATE_FORCE_AFTER_SEC` (default: `600`): force mode if postpone age reaches this many seconds.
-- `CALIBRATE_FORCE_LOCK_WAIT_SEC` (default: `20`): bounded wait trying to acquire `heavy_activity.lock` during force mode.
-- `CALIBRATION_PRIORITY_PROP` (default: `kitsunping.calibration.priority`): signal used by daemon to yield heavy router windows.
-
-Force-mode behavior:
-
-1. Executor detects starvation (`count` or `age` threshold hit).
-2. Executor sets `kitsunping.calibration.priority=1`.
-3. Daemon heavy router cycle checks priority and yields (skips heavy section while priority is active).
-4. Executor retries lock acquisition with bounded wait (`CALIBRATE_FORCE_LOCK_WAIT_SEC`).
-5. On success, calibration runs and postpone tracker resets; on failure, it remains `postponed` and retries on next trigger.
-6. Executor clears `kitsunping.calibration.priority` at the end of the run.
-
-#### Manual test: stale lock/counter recovery
-
-Use this quick sequence from `adb shell` to validate both protections:
-
-1. Simulate stale state (as if daemon died after increment/lock):
-    - `mkdir -p /data/adb/modules/Kitsunping/cache/heavy_activity.lock`
-    - `setprop kitsunping.heavy_load 1`
-2. Trigger executor once (normal event path or manual run).
-3. Expected runtime behavior:
-    - If lock is truly busy, calibration is `postponed`.
-    - If lock is stale/free, executor self-heals (`heavy_load -> 0`) and continues.
-4. Reboot device.
-5. Expected boot behavior (`service.sh` self-heal):
-    - `cache/heavy_activity.lock` is removed.
-    - `kitsunping.heavy_load` is reset to `0`.
-
-Verification hints:
-
-- `getprop kitsunping.heavy_load`
-- `ls -ld /data/adb/modules/Kitsunping/cache/heavy_activity.lock`
-- Check `logs/policy.log` and `logs/services.log` for `postponed`/`recovered`/`reset` entries.
+Network calibration was removed in 7.0.4. The app's Calibrate button now runs the DNS detection.
 
 ### Policy event payload
 
@@ -177,18 +79,11 @@ Verification hints:
     - `props_applied`: count of BEST_* properties that were successfully written through `resetprop`.
     - `props_failed`: count of properties that failed (missing `resetprop`, permission issues, or rc != 0).
     - `props_failed_list`: array with each failing property name; useful for APK polling/debug dashboards.
-    - `calibrate_state` / `calibrate_ts`: latest calibration lifecycle data.
+    - `calibrate_state` / `calibrate_ts`: kept so existing clients can read the payload.
     - `event`: static `EXECUTOR_RUN` marker so clients can sanity-check the payload source.
 - Client guidance:
     - Early APKs can poll this file (atomic write) to render progress boards.
     - When the daemon later exposes broadcasts, the same structure will be reused to avoid schema drift.
-
-### SELinux and ping capability checks
-
-- Calibration now performs a loopback ping (default `127.0.0.1`) before touching network targets to validate `CAP_NET_RAW`.
-- Failures here usually mean SELinux denied the bundled ping binary; the logs surface remediation hints (`setcap cap_net_raw+ep <ping>`, `restorecon -RF <dir>`).
-- After the capability pass, a short connectivity probe (default `8.8.8.8`) verifies that outbound ICMP is possible; this prevents long calibrations when data is down.
-- For strict environments, ensure a permissive sepolicy patch or grant Magisk’s context access so the helper binaries remain executable after boot.
 
 ```mermaid
 flowchart TD
@@ -230,11 +125,8 @@ flowchart TD
     V -->|no| I
     V -->|yes| W[Apply profile if available]
 
-    W --> X{Calibration gating<br/>cooldown and low score streak}
-    X -->|run| Y[Run calibrate.sh<br/>logs/results.env]
-    Y --> Z[Apply BEST values<br/>via resetprop]
-    Z --> AA[Update state files<br/>policy.current + calibrate.*]
-    AA --> AB[Write policy.event.json]
+    W --> Y[Update policy.current]
+    Y --> AB[Write policy.event.json]
     AB --> I
 
     subgraph State_Files[State files cache/]
@@ -247,16 +139,12 @@ flowchart TD
         SF7[policy.target]
         SF8[policy.current]
         SF9[policy.event.json]
-        SF10[calibrate.state]
-        SF11[calibrate.ts]
-        SF12[calibrate.streak]
     end
 
     subgraph Logs[Logs logs/]
         LG1[daemon.log / daemon.err]
         LG2[policy.log]
         LG3[services.log]
-        LG4[results.env]
     end
 
     N -.-> SF1
@@ -265,11 +153,8 @@ flowchart TD
     P -.-> SF4
     MM -.-> SF5
     S -.-> SF7
-    AA -.-> SF8
+    Y -.-> SF8
     AB -.-> SF9
-    AA -.-> SF10
-    AA -.-> SF11
-    AA -.-> SF12
 ```
 ---
 
@@ -289,7 +174,7 @@ flowchart TD
 `persist.kitsunping.debug` is the single runtime switch for detailed module logs.
 
 - `0` (default): emit warnings and errors only. Runtime state, policy state,
-  ONNX state/data, and calibration results continue to be written normally.
+  ONNX state/data continue to be written normally.
 - `1`: additionally emit informational and debug traces for diagnosis.
 
 The shared logging helpers read the property at emission time, so changing it
@@ -297,7 +182,7 @@ does not require a daemon restart. `atomic_write` also accepts an optional
 second argument, `debug_only`; this is reserved for future diagnostic snapshots.
 When debug is disabled it consumes the supplied input and succeeds without
 creating or changing the target. Do not pass this mode for cache state,
-calibration, ONNX data, locks, or other runtime inputs.
+ONNX data, locks, or other runtime inputs.
 
 ### Direct-write audit — 2026-07-14
 
@@ -306,7 +191,7 @@ The runtime was audited for writes outside `atomic_write`.
 | Classification | Treatment |
 | --- | --- |
 | Runtime state and policy files | Keep/reuse `atomic_write`; state must not depend on Debug Mode. |
-| Calibration `BEST_*`, `.env`, progress, and ONNX data | No change in this stage; these are algorithm outputs, not debug logs. |
+| ONNX data | No change in this stage; these are algorithm outputs, not debug logs. |
 | Shared `log_info` / `log_debug` paths | Centrally gated by `persist.kitsunping.debug`. |
 | Warnings, errors, failsafe, and installer logs | Keep direct and visible; they are operational diagnostics. |
 | Legacy direct cache marker writes in app target/state helpers | Follow-up migration candidate; do not conflate with logging policy. |
@@ -315,7 +200,6 @@ The audit also found duplicate guarded `atomic_write` fallbacks in the daemon
 and policy helpers. They now expose the same optional `debug_only` contract;
 consolidating their implementation is deferred to avoid changing loader and
 installer behavior during this logging hardening.
-- **persist.kitsunping.ping_timeout**: Tuning value used by calibration/probing (currently used as a ping count in `Net_Calibrate/calibrate.sh`; default: 7).
 - **persist.kitsunping.emit_events**: Enables/disables emitting events and spawning the executor (0/1 or false/true; default: true).
 - **persist.kitsunping.event_debounce_sec**: Debounce window for events in seconds (integer > 0; default: 60 in current beta track; auto-raised to at least `kitsunping.daemon.interval`).
 - **persist.kitsunping.direct_broadcast**: Optional direct daemon->APK broadcast (`com.kitsunping.ACTION_UPDATE`) for immediate UI refresh without waiting for file polling (default: enabled).
@@ -331,12 +215,6 @@ When `router.experimental=0`, daemon skips router parsing/signature pipeline and
 
 ### Wi‑Fi decision
 - **kitsunping.wifi.speed_threshold**: Wi‑Fi quality threshold used to choose profile (score 0–100). If `wifi.score >= threshold` the daemon tends to request `speed`, else `stable`.
-
-### Calibration cache (Net_Calibrate)
-- **persist.kitsunping.calibrate_cache_enable**: Enables/disables reusing previous BEST_* values (0/1).
-- **persist.kitsunping.calibrate_cache_max_age_sec**: Max cache age before forcing full calibration (seconds).
-- **persist.kitsunping.calibrate_cache_rtt_ms**: Max RTT (ms) allowed to reuse cache.
-- **persist.kitsunping.calibrate_cache_loss_pct**: Max packet loss (%) allowed to reuse cache.
 
 ### Scoring weights
 

@@ -19,8 +19,7 @@ graph TD
 ```
 
 The daemon observes network conditions and can request a profile. The executor
-applies profile settings when a change is needed; calibration may also run when
-its conditions are met. Depending on configuration, an app mapping, a manual
+applies profile settings when a change is needed. Depending on configuration, an app mapping, a manual
 request, or an automatic decision can influence profile selection.
 
 ## Areas It May Change
@@ -30,8 +29,12 @@ request, or an automatic decision can influence profile selection.
 - **Memory and writeback settings:** some profiles also attempt to adjust
   `/proc/sys/vm` parameters, including swappiness and writeback thresholds.
 - **Android properties:** the module supplies module-specific properties and
-  network, radio, and vendor properties. Calibration can apply additional
-  values. Support and behavior vary by device and root manager.
+  network, radio, and vendor properties. Support and behavior vary by device and root manager.
+- **Android Private DNS:** the fastest public resolver (Cloudflare, Google or
+  Quad9) is set as Private DNS. A Private DNS you chose yourself is left alone,
+  and the previous setting returns if the network blocks it or you uninstall.
+  Disable with `persist.kitsunping.dns_apply=0`; choose one with
+  `persist.kitsunping.dns_mode` or `dns:` in `target.prop`.
 - **Wi-Fi controls:** certain profiles can change Android Wi-Fi settings and
   request Wi-Fi performance or low-latency modes when available.
 - **Module files:** configuration, cache, state, and logs are stored in the

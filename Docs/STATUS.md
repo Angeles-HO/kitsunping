@@ -5,7 +5,7 @@ Status date: 2026-08-10
 ## Production
 
 Kitsunping's Bash daemon remains the authority for policy, profiles,
-calibration, properties, router integration, scoring, probes, and network
+DNS selection, properties, router integration, scoring, probes, and network
 mutation.
 
 The approved native binary is `bin/kitsunpingd`. Its device deployment identity

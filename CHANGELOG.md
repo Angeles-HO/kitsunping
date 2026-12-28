@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 - [updated] Receive buffers now differ by profile: gaming 512 KiB (lower ping while downloading, less throughput), stable 4 MiB, speed 16 MiB.
 - [updated] Stable now turns TCP hystart on in the kernel (far fewer upload retransmissions); the other profiles leave it off. The property that claimed to do it had no effect.
 - [removed] `ro.telephony.default_network=9`, a network mode without 5G.
-- [updated] The app's Calibrate button now measures which DNS server answers fastest. The result is recorded; the system DNS is not changed yet.
+- [updated] The app's Calibrate button now runs the DNS detection.
 - [fix] The previous DNS setup used `ndc resolver`, which current Android no longer accepts, so it had no effect.
 
 ## 7.0.3 - Beta Patch
